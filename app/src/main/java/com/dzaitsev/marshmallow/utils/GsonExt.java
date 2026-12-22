@@ -33,11 +33,11 @@ public class GsonExt {
                     .registerTypeAdapter(LocalDateTime.class,
                             (JsonDeserializer<LocalDateTime>) (json, type,
                                                                jsonDeserializationContext) ->
-                                    LocalDateTime.parse(json.getAsJsonPrimitive().getAsString(), localDateTimeFormatter))
+                                    LocalDateTime.parse(json.getAsJsonPrimitive().getAsString(), DateTimeFormatter.ISO_LOCAL_DATE_TIME))
                     .registerTypeAdapter(LocalTime.class,
                             (JsonDeserializer<LocalTime>) (json, type,
                                                            jsonDeserializationContext) ->
-                                    LocalTime.parse(json.getAsJsonPrimitive().getAsString(), localTimeFormatter))
+                                    LocalTime.parse(json.getAsJsonPrimitive().getAsString(), DateTimeFormatter.ISO_LOCAL_TIME))
                     .registerTypeAdapter(LocalDate.class,
                             (JsonDeserializer<LocalDate>) (json, type,
                                                            jsonDeserializationContext) ->

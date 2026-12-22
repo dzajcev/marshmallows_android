@@ -51,12 +51,13 @@ public class ConfirmRegistrationFragment extends Fragment implements IdentityFra
         int ttlCode = requireArguments().getInt("ttlCode");
         String token = requireArguments().getString("token");
         String login = requireArguments().getString("login");
-        String password = requireArguments().getString("password");
-        timer = new CountDownTimer(ttlCode * 1000L, 1000) {
+        binding.subtitleText.setText(getString(com.dzaitsev.marshmallow.R.string.code_sent_to, login, ttlCode / 60));
+        int cooldown = requireArguments().getInt("cooldown", 60);
+        timer = new CountDownTimer(cooldown * 1000L, 1000) {
 
             @Override
             public void onTick(long millisUntilFinished) {
-                binding.btnRequestCode.setText(String.format("Через %s сек", millisUntilFinished / 1000));
+                binding.btnRequestCode.setText(String.format("Через %s сек", (millisUntilFinished + 999) / 1000));
             }
 
             @Override
@@ -65,8 +66,12 @@ public class ConfirmRegistrationFragment extends Fragment implements IdentityFra
                 binding.btnRequestCode.setEnabled(true);
 
             }
-        }.start();
-        binding.btnCancel.setOnClickListener(v -> Navigation.getNavigation().forward(LoginFragment.IDENTITY, null));
+        };
+        binding.btnCancel.setOnClickListener(v -> {
+            AuthorizationHelper.getInstance().updateSignInRequest(null);
+            NetworkService.getInstance().refreshToken(null);
+            Navigation.getNavigation().forward(LoginFragment.IDENTITY, null);
+        });
         binding.btnRequestCode.setEnabled(false);
         timer.start();
         binding.btnRequestCode.setOnClickListener(v -> {
@@ -82,7 +87,13 @@ public class ConfirmRegistrationFragment extends Fragment implements IdentityFra
                 }
             });
         });
+        binding.txtCode.setOnEditorActionListener((field, action, event) ->
+                action == android.view.inputmethod.EditorInfo.IME_ACTION_DONE && binding.btnSend.performClick());
         binding.btnSend.setOnClickListener(v -> {
+            if (binding.txtCode.length() != 6) {
+                binding.txtCode.setError("Введите 6 цифр из письма");
+                return;
+            }
             NetworkService.getInstance().refreshToken(token);
             new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance().getAuthorizationApi()
                     .verify(new VerificationCodeRequest(Objects.requireNonNull(binding.txtCode.getText()).toString())))
@@ -91,8 +102,9 @@ public class ConfirmRegistrationFragment extends Fragment implements IdentityFra
                             Optional.ofNullable(jwtAuthenticationResponseResponse.body())
                                     .map(JwtAuthenticationResponse::getToken)
                                     .ifPresent(s -> {
-                                        AuthorizationHelper.getInstance().updateSignInRequest(new SignInRequest(login, password));
+                                        AuthorizationHelper.getInstance().confirmPending(login);
                                         NetworkService.getInstance().refreshToken(s);
+                                        if (binding == null) return;
                                         timer.cancel();
                                         new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance().getUsersApi()
                                                 .getMyInfo()).invoke(userInfoResponseResponse ->
@@ -119,7 +131,7 @@ public class ConfirmRegistrationFragment extends Fragment implements IdentityFra
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        timer.cancel();
+        if (timer != null) timer.cancel();
         binding = null;
 
     }

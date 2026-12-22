@@ -3,7 +3,7 @@ package com.dzaitsev.marshmallow.adapters;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageButton;
+
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -53,7 +53,7 @@ public class InviteRequestsRecyclerViewAdapter extends AbstractRecyclerViewAdapt
         private final TextView name;
         private final TextView createDate;
         private final TextView acceptDate;
-        private final ImageButton accept;
+        private final View accept;
 
         public RecycleViewHolder(@NonNull View itemView) {
             super(itemView);

@@ -12,6 +12,8 @@ import com.dzaitsev.marshmallow.fragments.DeliveryFilterFragment;
 import com.dzaitsev.marshmallow.fragments.DeliverySelectorFragment;
 import com.dzaitsev.marshmallow.fragments.GoodCardFragment;
 import com.dzaitsev.marshmallow.fragments.GoodsFragment;
+import com.dzaitsev.marshmallow.fragments.InviteRequestsFragment;
+import com.dzaitsev.marshmallow.fragments.OrderLinesFragment;
 import com.dzaitsev.marshmallow.fragments.LoginFragment;
 import com.dzaitsev.marshmallow.fragments.OrderFilterFragment;
 import com.dzaitsev.marshmallow.fragments.OrderFragment;
@@ -29,6 +31,8 @@ public final class FragmentFactory {
             case GoodsFragment.IDENTITY -> new GoodsFragment();
             case ClientsFragment.IDENTITY -> new ClientsFragment();
             case DeliveriesFragment.IDENTITY -> new DeliveriesFragment();
+            case InviteRequestsFragment.IDENTITY -> new InviteRequestsFragment();
+            case OrderLinesFragment.IDENTITY -> new OrderLinesFragment();
             case LoginFragment.IDENTITY -> new LoginFragment();
             case OrderFragment.IDENTITY -> new OrderFragment();
             case OrderFilterFragment.IDENTITY -> new OrderFilterFragment();

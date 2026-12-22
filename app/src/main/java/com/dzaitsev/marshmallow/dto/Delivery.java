@@ -41,6 +41,16 @@ public class Delivery implements Serializable, Cloneable {
 
     private DeliveryStatus deliveryStatus;
 
+    public Delivery withShippedOrder(Integer orderId) {
+        Delivery update = clone();
+        Order target = update.getOrders().stream()
+                .filter(o -> Objects.equals(o.getId(), orderId) && o.getOrderStatus() == OrderStatus.IN_DELIVERY)
+                .findFirst().orElseThrow(IllegalArgumentException::new);
+        target.setOrderStatus(OrderStatus.SHIPPED);
+        // The server derives the route status from all shipped orders.
+        return update;
+    }
+
     public boolean isMy() {
         return createUser == null || AuthorizationHelper.getInstance().getUserData()
                 .map(User::getId)

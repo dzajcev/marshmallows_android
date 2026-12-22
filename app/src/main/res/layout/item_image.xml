@@ -3,6 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
     <ImageView
+        android:contentDescription="@string/desc_imageviewitem"
         android:id="@+id/imageViewItem"
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -13,6 +14,7 @@
         android:background="@drawable/bg_image_rounded"
         app:layout_constraintTop_toTopOf="parent" />
     <ImageView
+        android:contentDescription="@string/desc_primary_image"
         android:id="@+id/primary_image"
         android:visibility="gone"
         android:layout_width="24dp"

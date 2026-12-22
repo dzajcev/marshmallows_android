@@ -29,6 +29,7 @@ import com.dzaitsev.marshmallow.utils.network.NetworkExecutorHelper;
 import com.google.android.material.tabs.TabLayoutMediator;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -78,12 +79,13 @@ public class OrderFragment extends Fragment implements IdentityFragment {
 
     @Override
     public void onCreateOptionsMenu(@NonNull Menu menu, @NonNull MenuInflater inflater) {
-        if (orderCardBundle != null && orderCardBundle.getOrder().getId() != null) {
+        if (orderCardBundle != null && orderCardBundle.getOrder().getId() != null
+                && orderCardBundle.getOrder().getOrderStatus() == OrderStatus.IN_PROGRESS) {
             MenuItem deleteOrder = menu.add("Удалить");
             deleteOrder.setOnMenuItemClickListener(item -> {
                 double prePay = Optional.ofNullable(orderCardBundle.getOrder().getPrePaymentSum()).orElse(0d);
-                if (prePay > 0) {
-                    Toast.makeText(requireContext(), "Невозможно удалить заказ с предоплатой", Toast.LENGTH_SHORT).show();
+                if (prePay > 0 || Optional.ofNullable(orderCardBundle.getOrder().getPaySum()).orElse(0d) > 0) {
+                    Toast.makeText(requireContext(), "Нельзя удалить оплаченный заказ", Toast.LENGTH_SHORT).show();
                     return false;
                 }
 
@@ -161,13 +163,23 @@ public class OrderFragment extends Fragment implements IdentityFragment {
     private boolean canIssue() {
         Order order = orderCardBundle.getOrder();
         List<OrderLine> lines = validLines();
-        return order.getOrderStatus().isEditable() && !order.isNeedDelivery()
+        return incomingOrder.getOrderStatus() == OrderStatus.DONE && !order.isNeedDelivery()
                 && !lines.isEmpty() && lines.stream().allMatch(OrderLine::isDone);
     }
 
     private void save(boolean issue) {
         Order order = orderCardBundle.getOrder();
-        if (!order.getOrderStatus().isEditable() || (issue && !canIssue())) return;
+        if (issue && !canIssue()) return;
+        if (!order.getOrderStatus().isEditable()) {
+            if (Objects.equals(order.getPaySum(), incomingOrder.getPaySum())) return;
+            Order payment = incomingOrder.clone();
+            payment.setPaySum(order.getPaySum());
+            new NetworkExecutorHelper<>(requireActivity(),
+                    NetworkService.getInstance().getOrdersApi().saveOrder(payment)).invoke(response -> {
+                if (binding != null) Navigation.getNavigation().back();
+            });
+            return;
+        }
 
         List<OrderLine> lines = validLines();
         if (order.getClient() == null || lines.isEmpty() || order.getDeadline() == null) {
@@ -177,6 +189,11 @@ public class OrderFragment extends Fragment implements IdentityFragment {
         if (order.isNeedDelivery() && (order.getDeliveryAddress() == null || order.getDeliveryAddress().trim().isEmpty()
                 || order.getPhone() == null || order.getPhone().length() != 10)) {
             Toast.makeText(requireContext(), "Укажите адрес и телефон для доставки", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (Optional.ofNullable(order.getPaySum()).orElse(0d) < Optional.ofNullable(incomingOrder.getPaySum()).orElse(0d)
+                || Optional.ofNullable(order.getPrePaymentSum()).orElse(0d) < Optional.ofNullable(incomingOrder.getPrePaymentSum()).orElse(0d)) {
+            Toast.makeText(requireContext(), "Сумма оплаты и предоплаты не может уменьшаться", Toast.LENGTH_LONG).show();
             return;
         }
         Order updatedOrder = order.clone();
@@ -219,7 +236,9 @@ public class OrderFragment extends Fragment implements IdentityFragment {
     private void updateActions() {
         binding.btnIssue.setVisibility(canIssue() ? View.VISIBLE : View.GONE);
         boolean editable = orderCardBundle.getOrder().getOrderStatus().isEditable();
-        binding.saveButton.setVisibility(editable ? View.VISIBLE : View.GONE);
+        if (!editable) binding.saveButton.setText("Сохранить оплату");
+        binding.saveButton.setVisibility(editable || OrderInfoFragment.calcToPay(orderCardBundle) > 0
+                ? View.VISIBLE : View.GONE);
     }
 
     private void bindTabs() {

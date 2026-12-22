@@ -51,8 +51,6 @@ import com.google.android.material.tabs.TabLayoutMediator;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.SetUtils;
 
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -136,21 +134,13 @@ public class GoodCardFragment extends Fragment implements IdentityFragment, Menu
                     good.getImages().get(0).setPrimary(true);
                 }
             }
-            try {
-                if (holder.etPrice.getText() != null) {
-                    String cleanPrice = holder.etPrice.getText().toString().replaceAll("[^0-9]", "");
-                    if (!cleanPrice.isEmpty()) {
-                        good.setPrice(Double.parseDouble(cleanPrice));
-                    }
-                }
-            } catch (NumberFormatException ignored) {
-            }
+            good.setPrice(MoneyUtils.stringToDouble(holder.etPrice.getText().toString()));
         }
     }
 
     private boolean hasChanges() {
         fillGood();
-        if (StringUtils.isEmpty(good.getName()) && good.getPrice() == null) {
+        if (StringUtils.isEmpty(good.getName()) && good.getPrice() == null && good.getImages().isEmpty()) {
             return false;
         }
         return !good.equals(incomingGood);
@@ -189,8 +179,8 @@ public class GoodCardFragment extends Fragment implements IdentityFragment, Menu
         new NetworkExecutorHelper<>(requireActivity(), goodsApi.saveGood(good))
                 .invoke(response -> {
                     if (response.isSuccessful()) {
-                        if (good.getId() == null && response.body() != null) {
-                            good.setId(response.body().getData().getId());
+                        if (response.body() != null && response.body().getData() != null) {
+                            good = response.body().getData();
                         }
                         try {
                             incomingGood = good.clone();
@@ -346,14 +336,14 @@ public class GoodCardFragment extends Fragment implements IdentityFragment, Menu
             }
         });
 
-        holder.etPrice.setText(MoneyUtils.moneyWithCurrencyToString(good.getPrice()));
+        holder.etPrice.setText(MoneyUtils.moneyToString(good.getPrice()));
         holder.etPrice.setOnClickListener(v -> MoneyPicker.builder(getContext())
                 .setTitle("Укажите сумму")
                 .setInitialValue(good.getPrice())
-                .setMinValue(1)
+                .setMinValue(0.01)
                 .setMaxValue(100000)
                 .positiveButton(value -> {
-                    holder.etPrice.setText(String.format("%s", MoneyUtils.moneyWithCurrencyToString(value)));
+                    holder.etPrice.setText(MoneyUtils.moneyToString(value));
                     good.setPrice(value);
                     holder.layoutPrice.setError(null);
                 })
@@ -429,6 +419,12 @@ public class GoodCardFragment extends Fragment implements IdentityFragment, Menu
                 Attachment toRemove = imagesAdapter.getCurrentList().get(position);
                 if (toRemove != null) {
                     good.getImages().remove(toRemove);
+                    boolean saved = incomingGood.getImages().stream()
+                            .anyMatch(old -> Objects.equals(old.getId(), toRemove.getId()));
+                    if (!saved) {
+                        new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance()
+                                .getFilesApi().delete(toRemove.getId())).invoke();
+                    }
                 }
                 List<Attachment> currentList = new ArrayList<>(imagesAdapter.getCurrentList());
                 currentList.remove(position);
@@ -467,12 +463,22 @@ public class GoodCardFragment extends Fragment implements IdentityFragment, Menu
     }
 
     private void uploadImage(Uri selectedImage) {
+        try (var descriptor = requireContext().getContentResolver().openAssetFileDescriptor(selectedImage, "r")) {
+            if (descriptor != null && descriptor.getLength() > 10L * 1024 * 1024) {
+                Toast.makeText(requireContext(), "Выберите фото до 10 МиБ", Toast.LENGTH_LONG).show();
+                return;
+            }
+        } catch (java.io.IOException | SecurityException error) {
+            Toast.makeText(requireContext(), "Не удалось открыть фото", Toast.LENGTH_SHORT).show();
+            return;
+        }
         MultipartBody.Part body = createMultipartBody(selectedImage);
         if (body == null) return;
 
         new NetworkExecutorHelper<>(requireActivity(),
                 NetworkService.getInstance().getFilesApi().saveAttachment(body))
-                .invoke(response -> requireActivity().runOnUiThread(() -> {
+                .invoke(response -> {
+                    if (binding == null) return;
                     if (response.isSuccessful() && response.body() != null) {
                         Attachment data = response.body().getData();
                         good.getImages().add(data);
@@ -489,7 +495,7 @@ public class GoodCardFragment extends Fragment implements IdentityFragment, Menu
                     } else {
                         Toast.makeText(requireContext(), "Ошибка загрузки", Toast.LENGTH_SHORT).show();
                     }
-                }));
+                });
     }
 
     private MultipartBody.Part createMultipartBody(Uri imageUri) {
@@ -501,20 +507,27 @@ public class GoodCardFragment extends Fragment implements IdentityFragment, Menu
             if (fileName == null) fileName = "image_" + System.currentTimeMillis() + ".jpg";
             if (mimeType == null) mimeType = "image/jpeg";
 
-            InputStream inputStream = contentResolver.openInputStream(imageUri);
-            if (inputStream == null) return null;
-
-            File tempFile = new File(requireContext().getCacheDir(), fileName);
-            FileOutputStream outputStream = new FileOutputStream(tempFile);
-            byte[] buffer = new byte[1024];
-            int length;
-            while ((length = inputStream.read(buffer)) > 0) {
-                outputStream.write(buffer, 0, length);
+            MediaType type = MediaType.parse(mimeType);
+            if (type == null || !"image".equals(type.type())) {
+                Toast.makeText(requireContext(), "Выберите изображение", Toast.LENGTH_SHORT).show();
+                return null;
             }
-            outputStream.close();
-            inputStream.close();
+            RequestBody requestFile = new RequestBody() {
+                @Override public MediaType contentType() { return type; }
 
-            RequestBody requestFile = RequestBody.create(MediaType.parse(mimeType), tempFile);
+                @Override public void writeTo(okio.BufferedSink sink) throws java.io.IOException {
+                    try (InputStream input = contentResolver.openInputStream(imageUri)) {
+                        if (input == null) throw new java.io.IOException("Фото недоступно");
+                        byte[] buffer = new byte[16384];
+                        int total = 0;
+                        for (int n; (n = input.read(buffer)) != -1; ) {
+                            total += n;
+                            if (total > 10 * 1024 * 1024) throw new java.io.IOException("Фото больше 10 МиБ");
+                            sink.write(buffer, 0, n);
+                        }
+                    }
+                }
+            };
             return MultipartBody.Part.createFormData("file", fileName, requestFile);
 
         } catch (Exception e) {

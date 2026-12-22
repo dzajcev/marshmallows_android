@@ -110,9 +110,9 @@ public class CheckBoxTriStates extends AppCompatCheckBox {
         this.restoring = true; // indicates that the ui is restoring its state
         SavedState ss = (SavedState) state;
         super.onRestoreInstanceState(ss.getSuperState());
+        this.restoring = false;
         setState(ss.state);
         requestLayout();
-        this.restoring = false;
     }
 
     private void init() {
@@ -131,7 +131,7 @@ public class CheckBoxTriStates extends AppCompatCheckBox {
 
     }
 
-    static class SavedState extends BaseSavedState {
+    public static class SavedState extends BaseSavedState {
         int state;
 
         SavedState(Parcelable superState) {
@@ -146,7 +146,7 @@ public class CheckBoxTriStates extends AppCompatCheckBox {
         @Override
         public void writeToParcel(Parcel out, int flags) {
             super.writeToParcel(out, flags);
-            out.writeValue(state);
+            out.writeInt(state);
         }
 
         @NonNull

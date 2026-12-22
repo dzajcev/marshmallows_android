@@ -1,6 +1,5 @@
 package com.dzaitsev.marshmallow;
 
-import android.Manifest;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -8,9 +7,6 @@ import android.view.View;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
@@ -36,19 +32,11 @@ import com.dzaitsev.marshmallow.utils.orderfilter.FiltersHelper;
 import com.dzaitsev.marshmallow.utils.orderfilter.FiltersHelperInitializer;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Optional;
 
 public class MainActivity extends AppCompatActivity {
-    private final ActivityResultLauncher<String[]> permissionsLauncher =
-            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
-                    result -> {
-
-                    });
-
     private void processDeliveryFilter() {
         DeliveryFilter deliveryFilter;
         if (FiltersHelper.getInstance().getDeliveryFilter().isPresent()) {
@@ -57,8 +45,6 @@ public class MainActivity extends AppCompatActivity {
             deliveryFilter = new DeliveryFilter();
             deliveryFilter.getStatuses().addAll(Arrays.asList(DeliveryStatus.values()));
         }
-        deliveryFilter.setStart(LocalDate.now().minusWeeks(1));
-        deliveryFilter.setEnd(LocalDate.now().plusWeeks(1));
         FiltersHelper.getInstance().updateDeliveryFilter(deliveryFilter);
     }
 
@@ -70,8 +56,6 @@ public class MainActivity extends AppCompatActivity {
             ordersFilter = new OrdersFilter();
             ordersFilter.getStatuses().addAll(Arrays.asList(OrderStatus.values()));
         }
-        ordersFilter.setStart(LocalDate.now().minusWeeks(1));
-        ordersFilter.setEnd(LocalDate.now().plusWeeks(1));
         FiltersHelper.getInstance().updateOrderFilter(ordersFilter);
     }
 
@@ -86,12 +70,6 @@ public class MainActivity extends AppCompatActivity {
         NavigationInitializer.init(this, bottomNavigationView);
         processDeliveryFilter();
         processOrderFilter();
-//
-//        NetworkExecutorHelper.setAuthorizeListener(user -> {
-//            if (user.getRole()== UserRole.DELIVERYMAN){
-//                bottomNavigationView.setVisibility(View.GONE);
-//            }
-//        });
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
         View userCard = toolbar.findViewById(R.id.userCard);
@@ -102,6 +80,7 @@ public class MainActivity extends AppCompatActivity {
                 Navigation navigation = Navigation.getNavigation();
                 boolean root = navigation.getRootFragments().contains(destination.getUniqueName())
                         && (fragment.getArguments() == null || fragment.getArguments().isEmpty());
+                findViewById(R.id.appBar).setVisibility(fragment instanceof LoginFragment ? View.GONE : View.VISIBLE);
                 userCard.setVisibility(root ? View.VISIBLE : View.GONE);
                 toolbar.setSubtitle(root ? getString(AuthorizationHelper.getInstance().getUserRole() == UserRole.DELIVERYMAN
                         ? R.string.role_courier : R.string.role_production) : null);
@@ -119,7 +98,7 @@ public class MainActivity extends AppCompatActivity {
                             Toast.makeText(MainActivity.this, text, Toast.LENGTH_SHORT).show();
                     case "AUTH008" -> {
                         NetworkService.getInstance().refreshToken(null);
-                        AuthorizationHelper.getInstance().getSignInRequest()
+                        AuthorizationHelper.getInstance().pendingLogin()
                                 .ifPresent(r -> new NetworkExecutorHelper<>(MainActivity.this, NetworkService.getInstance().getAuthorizationApi()
                                         .signUp(new SignUpRequest(r.getEmail(), r.getPassword())))
                                         .invoke(response -> Optional.ofNullable(response.body())
@@ -128,7 +107,7 @@ public class MainActivity extends AppCompatActivity {
                                                     bundle.putInt("ttlCode", jwtSignUpResponse.getVerificationCodeTtl());
                                                     bundle.putString("token", jwtSignUpResponse.getToken());
                                                     bundle.putString("login", r.getEmail());
-                                                    bundle.putString("password", r.getPassword());
+                                                    bundle.putInt("cooldown", jwtSignUpResponse.getResendCooldownSeconds());
                                                     Navigation.getNavigation().forward( ConfirmRegistrationFragment.IDENTITY, bundle);
                                                 })));
                     }
@@ -147,16 +126,9 @@ public class MainActivity extends AppCompatActivity {
         });
 
 
-        List<String> permissionsList = new ArrayList<>(Arrays.asList(Manifest.permission.CALL_PHONE,
-                Manifest.permission.READ_CONTACTS,
-                Manifest.permission.SEND_SMS));
-        askForPermissions(permissionsList);
         Optional<SignInRequest> request = AuthorizationHelper.getInstance().getSignInRequest();
-        if (request.isPresent()) {
-            NetworkExecutorHelper.authorize(MainActivity.this, request.get());
-        } else {
-            Navigation.getNavigation().forward( LoginFragment.IDENTITY, new Bundle());
-        }
+        Navigation.getNavigation().forward(LoginFragment.IDENTITY, new Bundle());
+        request.ifPresent(saved -> NetworkExecutorHelper.authorize(this, saved));
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -179,30 +151,4 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private AlertDialog alertDialog;
-
-    private void showPermissionDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Permission required")
-                .setMessage("Some permissions are need to be allowed to use this app without any problems.")
-                .setPositiveButton("Settings", (dialog, which) -> dialog.dismiss());
-        if (alertDialog == null) {
-            alertDialog = builder.create();
-            if (!alertDialog.isShowing()) {
-                alertDialog.show();
-            }
-        }
-    }
-
-    private void askForPermissions(List<String> permissionsList) {
-        String[] newPermissionStr = new String[permissionsList.size()];
-        for (int i = 0; i < newPermissionStr.length; i++) {
-            newPermissionStr[i] = permissionsList.get(i);
-        }
-        if (newPermissionStr.length > 0) {
-            permissionsLauncher.launch(newPermissionStr);
-        } else {
-            showPermissionDialog();
-        }
-    }
 }

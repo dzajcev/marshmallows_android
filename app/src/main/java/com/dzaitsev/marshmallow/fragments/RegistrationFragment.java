@@ -93,9 +93,14 @@ public class RegistrationFragment extends Fragment implements IdentityFragment {
                 binding.chkDeveloper.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.field_error));
                 fail = true;
             }
+            String email = binding.txtLogin.getText().toString().trim();
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                binding.txtLogin.setError("Проверьте адрес почты");
+                fail = true;
+            }
             if (!fail) {
                 SignUpRequest request = new SignUpRequest();
-                request.setEmail(binding.txtLogin.getText().toString());
+                request.setEmail(email);
                 request.setFirstName(binding.txtFirstName.getText().toString());
                 request.setLastName(binding.txtLastName.getText().toString());
                 request.setPassword(binding.txtPassword.getText().toString());
@@ -115,7 +120,9 @@ public class RegistrationFragment extends Fragment implements IdentityFragment {
                                             bundle.putInt("ttlCode", jwtSignUpResponse.getVerificationCodeTtl());
                                             bundle.putString("token", jwtSignUpResponse.getToken());
                                             bundle.putString("login", request.getEmail());
-                                            bundle.putString("password", request.getPassword());
+                                            bundle.putInt("cooldown", jwtSignUpResponse.getResendCooldownSeconds());
+                                            com.dzaitsev.marshmallow.utils.authorization.AuthorizationHelper.getInstance()
+                                                    .rememberPending(request.getEmail(), request.getPassword());
                                             Navigation.getNavigation().forward( ConfirmRegistrationFragment.IDENTITY, bundle);
                                         });
                             }

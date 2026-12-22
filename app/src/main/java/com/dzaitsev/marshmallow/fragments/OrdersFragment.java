@@ -71,7 +71,7 @@ public class OrdersFragment extends Fragment implements IdentityFragment {
     private void applyFilters() {
         String query = binding.orderSearch.getText().toString().trim().toLowerCase(Locale.ROOT);
         int selected = binding.orderQuickFilters.getCheckedChipId();
-        mAdapter.setItems(orders.stream()
+        List<Order> matches = orders.stream()
                 .filter(order -> selected != R.id.ordersReady || order.getOrderStatus() == OrderStatus.DONE)
                 .filter(order -> selected != R.id.ordersActive
                         || order.getOrderStatus() != OrderStatus.ISSUED && order.getOrderStatus() != OrderStatus.SHIPPED)
@@ -79,6 +79,10 @@ public class OrdersFragment extends Fragment implements IdentityFragment {
                         || Objects.toString(order.getPhone(), "").contains(query)
                         || Optional.ofNullable(order.getClient()).map(Client::getName).orElse("")
                         .toLowerCase(Locale.ROOT).contains(query))
+                .collect(Collectors.toList());
+        binding.workWeek.showCounts(matches.stream().map(Order::getDeadline).collect(Collectors.toList()));
+        mAdapter.setItems(matches.stream()
+                .filter(item -> binding.workWeek.accepts(item.getDeadline()))
                 .sorted(Comparator.comparing(Order::getDeadline, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Order::getId, Comparator.nullsLast(Comparator.reverseOrder())))
                 .collect(Collectors.toList()));
@@ -111,6 +115,7 @@ public class OrdersFragment extends Fragment implements IdentityFragment {
         binding.orderQuickFilters.check(R.id.ordersActive);
         binding.orderQuickFilters.setOnCheckedStateChangeListener((group, checked) -> applyFilters());
         EditTextUtil.afterChange(binding.orderSearch, query -> applyFilters());
+        binding.workWeek.bind(this::applyFilters, this::fillItems);
         fillItems();
 
     }

@@ -27,7 +27,7 @@ import com.dzaitsev.marshmallow.service.api.InviteRequestsApi;
 import com.dzaitsev.marshmallow.utils.authorization.AuthorizationHelper;
 import com.dzaitsev.marshmallow.utils.navigation.Navigation;
 import com.dzaitsev.marshmallow.utils.network.NetworkExecutorHelper;
-import com.dzaitsev.marshmallow.utils.orderfilter.FiltersHelper;
+import java.util.Locale;
 
 import java.util.Comparator;
 import java.util.Optional;
@@ -55,22 +55,23 @@ public class InviteRequestsFragment extends Fragment implements IdentityFragment
         super.onCreate(savedInstanceState);
     }
 
+    private int requestNumber;
+
     private void fillItems() {
+        if (binding == null) return;
+        int number = ++requestNumber;
         Boolean val = determineRequestValue();
         InviteRequestDirection direction = determineDirection();
         InviteRequestsApi usersApi = NetworkService.getInstance().getInviteRequestsApi();
-        FiltersHelper.getInstance().getOrderFilter()
-                .ifPresent(filter -> new NetworkExecutorHelper<>(requireActivity(),
-                        usersApi.getInviteRequests(direction, val))
-                        .invoke(response -> Optional.ofNullable(response.body())
-                                .map(ResultResponse::getData)
-                                .ifPresent(data -> mAdapter.setItems(data
-                                        .stream()
-                                        .peek(m -> m.setDirection(direction))
-                                        .sorted(Comparator.comparing(inviteRequest -> inviteRequest.getUser().getFullName())
-                                        )
-                                        .collect(Collectors.toList())))));
-
+        new NetworkExecutorHelper<>(requireActivity(), usersApi.getInviteRequests(direction, val))
+                .invoke(response -> {
+                    if (binding == null || requestNumber != number || response.body() == null) return;
+                    mAdapter.setItems(response.body().getData().stream()
+                            .peek(m -> m.setDirection(direction))
+                            .sorted(Comparator.comparing(invite -> invite.getUser().getFullName()))
+                            .collect(Collectors.toList()));
+                    mAdapter.filter(binding.searchInviteRequests.getText().toString());
+                });
     }
 
     protected Boolean determineRequestValue() {
@@ -94,11 +95,17 @@ public class InviteRequestsFragment extends Fragment implements IdentityFragment
 
         binding.listInviteRequests.setLayoutManager(new LinearLayoutManager(view.getContext()));
         mAdapter = new InviteRequestsRecyclerViewAdapter();
+        mAdapter.setFilterPredicate(query -> invite -> {
+            var user = invite.getUser();
+            String text = user.getFullName() + " " + Optional.ofNullable(user.getEmail()).orElse("");
+            return text.toLowerCase(Locale.ROOT).contains(query.trim().toLowerCase(Locale.ROOT));
+        });
         if (AuthorizationHelper.getInstance().getUserRole() == UserRole.DELIVERYMAN) {
             binding.inviteRequestsGroup.setVisibility(View.GONE);
             requireActivity().setTitle("Входящие приглашения");
             binding.btnInviteRequestsNewRequest.setVisibility(View.GONE);
         } else {
+            requireActivity().setTitle("Исходящие приглашения");
             binding.inviteRequestsGroup.check(R.id.rbtnOutgoing);
             binding.inviteRequestsGroup.setOnCheckedChangeListener((group, checkedId) -> {
                 if (checkedId == R.id.rbtnIncoming) {
@@ -111,15 +118,15 @@ public class InviteRequestsFragment extends Fragment implements IdentityFragment
             binding.btnInviteRequestsNewRequest.setOnClickListener(v -> {
                 EditText editText = new EditText(requireContext());
                 new AlertDialog.Builder(requireContext())
-                        .setTitle("Введите логин пользователя")
+                        .setTitle("Электронная почта исполнителя")
                         .setView(editText)
                         .setNegativeButton("Отмена", (dialog, which) -> dialog.cancel())
                         .setPositiveButton("Ок", (dialog, which) -> new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance()
-                                .getInviteRequestsApi().addInviteRequest(new AddInviteRequest(editText.getText().toString())))
+                                .getInviteRequestsApi().addInviteRequest(new AddInviteRequest(editText.getText().toString().trim())))
                                 .setOnErrorListener(new NetworkExecutorHelper.OnErrorListener() {
                                     @Override
                                     public void onError(String code, String message) {
-                                        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+                                        if (binding != null) Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
                                     }
                                 })
                                 .invoke(objectResponse -> fillItems()))
@@ -138,7 +145,7 @@ public class InviteRequestsFragment extends Fragment implements IdentityFragment
                         .setOnErrorListener(new NetworkExecutorHelper.OnErrorListener() {
                             @Override
                             public void onError(String code, String message) {
-                                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+                                if (binding != null) Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
                             }
                         })
                         .invoke(objectResponse -> fillItems()))
@@ -152,7 +159,7 @@ public class InviteRequestsFragment extends Fragment implements IdentityFragment
                         .setOnErrorListener(new NetworkExecutorHelper.OnErrorListener() {
                             @Override
                             public void onError(String code, String message) {
-                                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+                                if (binding != null) Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
                             }
                         })
                         .invoke(objectResponse -> fillItems()))

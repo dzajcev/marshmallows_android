@@ -42,7 +42,7 @@ public class NetworkExecutorHelper<T> {
     }
 
     public static void authorize(FragmentActivity activity, SignInRequest signInRequest) {
-        AuthorizationHelper.getInstance().updateSignInRequest(signInRequest);
+        AuthorizationHelper.getInstance().rememberPending(signInRequest.getEmail(), signInRequest.getPassword());
         new NetworkExecutorHelper<>(activity, NetworkService.getInstance().getAuthorizationApi().signIn(signInRequest))
                 .invoke(response -> {
                     if (response.isSuccessful()) {
@@ -56,6 +56,7 @@ public class NetworkExecutorHelper<T> {
                                                     Optional.ofNullable(r.body())
                                                             .map(ResultResponse::getData)
                                                             .ifPresent(user -> {
+                                                                AuthorizationHelper.getInstance().updateSignInRequest(signInRequest);
                                                                 AuthorizationHelper.getInstance().updateUserData(user);
                                                                 if (onAuthorizeListener != null) {
                                                                     onAuthorizeListener.onAuthorize(user);
@@ -149,6 +150,10 @@ public class NetworkExecutorHelper<T> {
                     }
 
                     private void handleHttpError(Response<T> response) {
+                        if (response.code() == 429) {
+                            showFailure("Слишком много запросов. Повторите через минуту");
+                            return;
+                        }
                         try {
                             ResultResponse<?> resultResponse = Optional.ofNullable(response.errorBody())
                                     .map(m -> {
@@ -167,7 +172,7 @@ public class NetworkExecutorHelper<T> {
                             activity.runOnUiThread(() -> {
                                 screenCover.dismiss();
                                 String code = Optional.ofNullable(resultResponse.getErrorCode()).orElse("AUTH000");
-                                String message = resultResponse.getErrorMessage();
+                                String message = Optional.ofNullable(resultResponse.getErrorMessage()).orElse("Ошибка сервера " + response.code());
                                 if (onErrorListener != null) onErrorListener.onError(code, message);
                                 if ((response.code() == 403 || response.code() == 401) && globalErrorListener != null
                                         && (onErrorListener == null || "AUTH006".equals(code))) {
@@ -181,7 +186,7 @@ public class NetworkExecutorHelper<T> {
                         }
                     }
                 })
-                .setOnFailListener(throwable -> showFailure("Ошибка сети: " + throwable.getMessage()))
+                .setOnFailListener(throwable -> showFailure("Нет связи с сервером. Проверьте подключение и повторите попытку"))
                 .invoke();
     }
 
@@ -207,7 +212,7 @@ public class NetworkExecutorHelper<T> {
                         showFailure("Не удалось обновить сессию");
                     }
                 }))
-                .setOnFailListener(throwable -> showFailure("Ошибка сети: " + throwable.getMessage()))
+                .setOnFailListener(throwable -> showFailure("Нет связи с сервером. Проверьте подключение и повторите попытку"))
                 .invoke();
         return true;
     }

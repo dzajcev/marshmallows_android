@@ -18,10 +18,18 @@ import retrofit2.http.Query;
 
 public interface OrdersApi {
     @GET("orders")
-    Call<ResultResponse<List<Order>>> getOrders(@Query("start") LocalDate start, @Query("end") LocalDate end, @Query("statuses") List<OrderStatus> statuses);
+    Call<ResultResponse<List<Order>>> getOrdersPage(@Query("start") LocalDate start, @Query("end") LocalDate end, @Query("statuses") List<OrderStatus> statuses, @Query("page") int page, @Query("size") int size);
+
+    default Call<ResultResponse<List<Order>>> getOrders(LocalDate start, LocalDate end, List<OrderStatus> statuses) {
+        return new ListCall<>(page -> getOrdersPage(start, end, statuses, page, 100));
+    }
 
     @GET("orders/delivery")
-    Call<ResultResponse<List<Order>>> getOrdersForDelivery();
+    Call<ResultResponse<List<Order>>> getOrdersForDeliveryPage(@Query("page") int page, @Query("size") int size);
+
+    default Call<ResultResponse<List<Order>>> getOrdersForDelivery() {
+        return new ListCall<>(page -> getOrdersForDeliveryPage(page, 100));
+    }
 
     @GET("orders/{id}")
     Call<ResultResponse<Order>> getOrder(@Path("id") Integer orderId);

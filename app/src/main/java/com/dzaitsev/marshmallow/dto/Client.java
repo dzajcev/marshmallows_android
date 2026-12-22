@@ -33,7 +33,7 @@ public class Client extends NsiItem implements Cloneable {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Client client)) return false;
-        return getName().equals(client.getName())
+        return Objects.equals(getName(), client.getName())
                 && Objects.equals(defaultDeliveryAddress, client.defaultDeliveryAddress)
                 && Objects.equals(phone, client.phone) && Objects.equals(comment, client.comment) && Objects.equals(linkChannels, client.linkChannels);
     }

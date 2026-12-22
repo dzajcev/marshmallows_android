@@ -29,7 +29,7 @@ public class NetworkService {
 
     public static NetworkService getInstance() {
         if (mInstance == null) {
-            mInstance = new NetworkService();
+            mInstance = new NetworkService(BASE_URL);
         }
         return mInstance;
     }
@@ -38,12 +38,12 @@ public class NetworkService {
         this.token = token;
     }
 
-    private NetworkService() {
+    NetworkService(String baseUrl) {
         OkHttpClient okHttpClient = new OkHttpClient.Builder()
                 .addInterceptor(chain -> {
                     Request.Builder newRequestBuilder = chain.request().newBuilder();
                     String currentToken = token;
-                    if (currentToken != null) {
+                    if (currentToken != null && !chain.request().url().encodedPath().matches("/auth/(signin|signup)")) {
                         newRequestBuilder.addHeader("Authorization", "Bearer " + currentToken);
                     }
                     Request request = newRequestBuilder.build();
@@ -55,7 +55,7 @@ public class NetworkService {
                 .build();
 
         mRetrofit = new Retrofit.Builder()
-                .baseUrl(BASE_URL)
+                .baseUrl(baseUrl)
                 .addConverterFactory(GsonConverterFactory.create(GsonExt.getGson()))
                 .client(okHttpClient)
                 .build();

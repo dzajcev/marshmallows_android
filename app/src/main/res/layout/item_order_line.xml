@@ -15,6 +15,7 @@
         android:padding="12dp">
 
         <ImageView
+            android:contentDescription="@null"
             android:id="@+id/imageGood"
             android:layout_width="64dp"
             android:layout_height="64dp"
@@ -71,6 +72,7 @@
             app:layout_constraintTop_toTopOf="@id/price" />
 
         <ImageButton
+            android:contentDescription="@string/desc_plus"
             android:id="@+id/plus"
             android:layout_width="wrap_content"
             android:layout_height="0dp"
@@ -97,7 +99,7 @@
             android:layout_width="wrap_content"
             android:layout_height="0dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="TODO"
+            android:contentDescription="@string/desc_minus"
             android:src="@drawable/ic_minus"
             app:layout_constraintBottom_toBottomOf="@id/price"
             app:layout_constraintEnd_toStartOf="@id/count"

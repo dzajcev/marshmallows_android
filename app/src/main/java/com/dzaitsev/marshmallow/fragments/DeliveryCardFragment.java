@@ -51,7 +51,7 @@ public class DeliveryCardFragment extends Fragment implements IdentityFragment, 
             if (DeliveryCardFragment.this.hasChanges()) {
                 AlertDialog.Builder builder = new AlertDialog.Builder(DeliveryCardFragment.this.getActivity());
                 builder.setTitle("Запись изменена. Сохранить?");
-                builder.setPositiveButton("Да", (dialog, id) -> DeliveryCardFragment.this.save(true));
+                builder.setPositiveButton("Да", (dialog, id) -> save(DeliveryCardFragment.this.delivery));
                 builder.setNeutralButton("Отмена", (dialog, id) -> dialog.cancel());
                 builder.setNegativeButton("Нет", (dialog, id) -> Navigation.getNavigation().back());
                 builder.create().show();
@@ -71,7 +71,7 @@ public class DeliveryCardFragment extends Fragment implements IdentityFragment, 
 
     @Override
     public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
-        if (delivery != null && delivery.getId() != null && delivery.isMy()) {
+        if (delivery != null && delivery.getId() != null && delivery.isMy() && delivery.getDeliveryStatus() == DeliveryStatus.NEW) {
             MenuItem deleteOrder = menu.add("Удалить");
             deleteOrder.setOnMenuItemClickListener(item -> {
                 AlertDialog.Builder builder = new AlertDialog.Builder(getActivity());
@@ -108,18 +108,6 @@ public class DeliveryCardFragment extends Fragment implements IdentityFragment, 
         delivery = Objects.requireNonNull(GsonHelper.deserialize(requireArguments().getString("delivery"), Delivery.class));
         incomingDelivery = GsonHelper.deserialize(requireArguments().getString("deliveryBaseline"), Delivery.class);
         if (incomingDelivery == null) incomingDelivery = delivery.clone();
-        if (delivery.getId() != null && !requireArguments().containsKey("deliveryBaseline")) {
-            new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance().getDeliveryApi().getDelivery(delivery.getId()))
-                    .invoke(deliveryResponse -> {
-                        if (deliveryResponse.isSuccessful()) {
-                            if (deliveryResponse.body() != null) {
-                                Delivery serverDelivery = deliveryResponse.body().getData();
-                                if (binding != null && serverDelivery != null) incomingDelivery = serverDelivery;
-                            }
-                        }
-                    });
-        }
-
         binding = FragmentDeliveryCardBinding.inflate(inflater, container, false);
         return binding.getRoot();
     }
@@ -222,28 +210,47 @@ public class DeliveryCardFragment extends Fragment implements IdentityFragment, 
                     mAdapter.setItems(d.getOrders());
                 });
 
-        binding.deliveryCardSave.setOnClickListener(v -> save(true));
-        if (delivery.isMy()) {
+        binding.deliveryCardSave.setOnClickListener(v -> save(delivery));
+        boolean editable = delivery.isMy() && delivery.getDeliveryStatus() != DeliveryStatus.DONE;
+        if (editable) {
             binding.txtDeliveryCardExecutor.setOnClickListener(v -> {
                 Bundle bundle = new Bundle();
                 bundle.putString("delivery", GsonHelper.serialize(delivery));
                 openSelector(DeliveryExecutorFragment.IDENTITY, bundle);
             });
-            mAdapter.setDeleteItemListener(this::removeOrder);
+            if (delivery.getDeliveryStatus() == null || delivery.getDeliveryStatus() == DeliveryStatus.NEW) {
+                mAdapter.setDeleteItemListener(this::removeOrder);
+            }
         }
-        mAdapter.setSaveOrderListener((original, updated) -> new NetworkExecutorHelper<>(requireActivity(),
-                NetworkService.getInstance().getOrdersApi().saveOrder(updated)).invoke(response -> {
-            if (binding == null) return;
-            original.setOrderStatus(updated.getOrderStatus());
-            original.setPaySum(updated.getPaySum());
-            mAdapter.setItems(delivery.getOrders());
-            save(false);
-        }));
+        if (delivery.getId() != null && delivery.getDeliveryStatus() == DeliveryStatus.NEW
+                && !delivery.getOrders().isEmpty()) {
+            binding.deliveryCardSave.setText("Начать доставку");
+            binding.deliveryCardSave.setOnClickListener(v -> {
+                if (delivery.getOrders().isEmpty()) {
+                    save(delivery);
+                    return;
+                }
+                AlertDialog.Builder dialog = new AlertDialog.Builder(requireContext())
+                        .setTitle("Начать доставку?")
+                        .setNegativeButton("Отмена", null)
+                        .setPositiveButton("Начать", (d, which) -> {
+                            Delivery started = delivery.clone();
+                            started.setDeliveryStatus(DeliveryStatus.IN_PROGRESS);
+                            save(started);
+                        });
+                if (editable) dialog.setNeutralButton("Только сохранить", (d, which) -> save(delivery));
+                dialog.show();
+            });
+        } else if (!editable) {
+            binding.deliveryCardSave.setVisibility(View.GONE);
+        }
+        mAdapter.setSaveOrderListener(order -> save(delivery.withShippedOrder(order.getId())));
         if (delivery.getExecutor() == null) {
             delivery.setExecutor(AuthorizationHelper.getInstance().getUserData().orElse(null));
         }
-        if (!delivery.isMy()) {
+        if (!editable) {
             binding.deliveryCardAddOrders.setVisibility(View.GONE);
+            binding.txtDeliveryCardExecutor.setEnabled(false);
             binding.deliveryCardDateDelivery.setEnabled(false);
             binding.deliveryCardStart.setEnabled(false);
             binding.deliveryCardEnd.setEnabled(false);
@@ -269,21 +276,6 @@ public class DeliveryCardFragment extends Fragment implements IdentityFragment, 
     }
 
     private void removeOrder(Order order) {
-        if (delivery.getId() == null || incomingDelivery.getOrders().stream()
-                .noneMatch(savedOrder -> Objects.equals(savedOrder.getId(), order.getId()))) {
-            removeOrderFromList(order);
-            return;
-        }
-
-        new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance().getDeliveryApi()
-                .deleteDeliveryOrder(delivery.getId(), order.getId())).invoke(response -> {
-            if (binding == null) return;
-            incomingDelivery.getOrders().removeIf(savedOrder -> Objects.equals(savedOrder.getId(), order.getId()));
-            removeOrderFromList(order);
-        });
-    }
-
-    private void removeOrderFromList(Order order) {
         delivery.getOrders().removeIf(item -> Objects.equals(item.getId(), order.getId()));
         mAdapter.setItems(delivery.getOrders());
     }
@@ -312,47 +304,20 @@ public class DeliveryCardFragment extends Fragment implements IdentityFragment, 
             return false;
         }
 
-        if (delivery.getStart().isAfter(delivery.getEnd())) {
-            binding.layoutStart.setError("Начало не может быть позже окончания");
-            binding.layoutEnd.setError("Время окончания не может быть раньше времени начала");
+        if (!delivery.getStart().isBefore(delivery.getEnd())) {
+            binding.layoutStart.setError("Начало должно быть раньше окончания");
+            binding.layoutEnd.setError("Укажите более позднее время");
             isValid = false;
         }
 
         return isValid;
     }
 
-    private void save(boolean withBack) {
-        if (!validateData()) {
-            return;
-        }
-
-        long shippedCount = delivery.getOrders().stream()
-                .filter(order -> order.getOrderStatus() == OrderStatus.SHIPPED).count();
-        Delivery updatedDelivery = delivery.clone();
-        if (shippedCount == 0) {
-            updatedDelivery.setDeliveryStatus(DeliveryStatus.NEW);
-        } else if (shippedCount == delivery.getOrders().size()) {
-            updatedDelivery.setDeliveryStatus(DeliveryStatus.DONE);
-        } else {
-            updatedDelivery.setDeliveryStatus(DeliveryStatus.IN_PROGRESS);
-        }
-
+    private void save(Delivery updatedDelivery) {
+        if (!validateData()) return;
         new NetworkExecutorHelper<>(requireActivity(),
                 NetworkService.getInstance().getDeliveryApi().saveDelivery(updatedDelivery)).invoke(response -> {
-            if (binding == null) return;
-            delivery.setDeliveryStatus(updatedDelivery.getDeliveryStatus());
-            incomingDelivery = updatedDelivery;
-            if (withBack) {
-                Navigation.getNavigation().back();
-            } else if (delivery.getId() != null) {
-                new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance().getDeliveryApi()
-                        .getDelivery(delivery.getId())).invoke(updated -> {
-                    if (binding != null && updated.body() != null && updated.body().getData() != null) {
-                        delivery.setVersion(updated.body().getData().getVersion());
-                        incomingDelivery.setVersion(delivery.getVersion());
-                    }
-                });
-            }
+            if (binding != null) Navigation.getNavigation().back();
         });
     }
 

@@ -6,22 +6,16 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
-import com.dzaitsev.marshmallow.R;
 import com.dzaitsev.marshmallow.databinding.FragmentLoginBinding;
 import com.dzaitsev.marshmallow.dto.authorization.request.SignInRequest;
-import com.dzaitsev.marshmallow.utils.StringUtils;
 import com.dzaitsev.marshmallow.utils.navigation.Navigation;
 import com.dzaitsev.marshmallow.utils.network.NetworkExecutorHelper;
 
 public class LoginFragment extends Fragment implements IdentityFragment {
     public static final String IDENTITY = "loginFragment";
     private FragmentLoginBinding binding;
-
-    private final View.OnClickListener restoreStateListener =
-            v -> v.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.field_background));
 
     @Override
     public View onCreateView(
@@ -40,23 +34,24 @@ public class LoginFragment extends Fragment implements IdentityFragment {
     public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         requireActivity().setTitle("");
-        binding.txtPassword.setOnClickListener(restoreStateListener);
-        binding.txtLogin.setOnClickListener(restoreStateListener);
+        binding.txtPassword.setOnEditorActionListener((field, action, event) ->
+                action == android.view.inputmethod.EditorInfo.IME_ACTION_DONE && binding.btnLogin.performClick());
         binding.btnLogin.setOnClickListener(v -> {
-            boolean fail = false;
-            if (StringUtils.isEmpty(binding.txtLogin.getText().toString())) {
-                binding.txtLogin.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.field_error));
-                fail = true;
+            String email = binding.txtLogin.getText().toString().trim();
+            binding.layoutLogin.setError(null);
+            binding.layoutPassword.setError(null);
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                binding.layoutLogin.setError("Проверьте адрес почты");
+                binding.txtLogin.requestFocus();
+                return;
             }
-            if (StringUtils.isEmpty(binding.txtPassword.getText().toString())) {
-                binding.txtPassword.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.field_error));
-                fail = true;
-            }
-            if (fail) {
+            if (binding.txtPassword.length() == 0) {
+                binding.layoutPassword.setError("Введите пароль");
+                binding.txtPassword.requestFocus();
                 return;
             }
             NetworkExecutorHelper.authorize(requireActivity(), new SignInRequest(
-                    binding.txtLogin.getText().toString(),
+                    email,
                     binding.txtPassword.getText().toString()
             ));
         });

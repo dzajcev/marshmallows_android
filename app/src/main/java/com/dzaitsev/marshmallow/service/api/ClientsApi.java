@@ -16,7 +16,11 @@ import retrofit2.http.Query;
 
 public interface ClientsApi {
     @GET("clients")
-    Call<ResultResponse<List<Client>>> getClients(@Query("is-active") Boolean isActive);
+    Call<ResultResponse<List<Client>>> getClientsPage(@Query("is-active") Boolean isActive, @Query("page") int page, @Query("size") int size);
+
+    default Call<ResultResponse<List<Client>>> getClients(Boolean isActive) {
+        return new ListCall<>(page -> getClientsPage(isActive, page, 100));
+    }
 
     @POST("clients")
     Call<ResultResponse<Void>> createClient(@Body Client client);

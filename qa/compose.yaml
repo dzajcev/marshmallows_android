@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:17.2
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports: ['127.0.0.1:28432:5432']
+    tmpfs: [/var/lib/postgresql/data]
+  mail:
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports: ['127.0.0.1:28025:1025']
+  s3:
+    image: chrislusf/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    ports: ['127.0.0.1:28333:8333']
+    command: ['mini','-dir=/data','-bucket=marsh-files','-s3.port=8333']
+    environment:
+      AWS_ACCESS_KEY_ID: androidtests
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      GOMEMLIMIT: 210MiB
+      GOMAXPROCS: '2'

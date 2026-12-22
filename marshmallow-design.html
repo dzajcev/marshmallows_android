@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marshmallow · Прототип Android</title>
+<style>
+  :root { color-scheme: light; --paper:#f4f1ed; --surface:#fffdf9; --ink:#242122; --muted:#675e66; --line:#e6dfe4; --accent:#56334d; --soft:#eee2ea; --green:#245546; --green-bg:#deeee5; --amber:#75470c; --amber-bg:#f9edda; --blue:#385570; --blue-bg:#e5edf6; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--ink); background:var(--paper); font:15px/1.45 system-ui,-apple-system,Arial,sans-serif; }
+  button,input,select,textarea { font:inherit; }
+  button,select { cursor:pointer; }
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible { outline:3px solid #8e567e; outline-offset:3px; }
+  button { color:inherit; }
+  .workspace { max-width:1100px; margin:auto; padding:52px 32px; display:grid; grid-template-columns:minmax(210px,290px) minmax(340px,560px); gap:60px; justify-content:center; align-items:start; }
+  .intro { padding-top:20px; }
+  .brand { display:flex; align-items:center; gap:11px; font-size:15px; font-weight:750; }
+  .mark { width:27px; height:27px; display:grid; place-items:center; border-radius:9px; background:var(--accent); color:#fff; font-size:17px; }
+  .intro h1 { font-family:Georgia,serif; font-size:clamp(34px,4vw,47px); line-height:1.04; letter-spacing:-.05em; margin:34px 0 15px; font-weight:500; }
+  .intro p { color:var(--muted); margin:0 0 22px; }
+  .demo-label { display:block; font-size:13px; font-weight:730; margin:34px 0 9px; }
+  .seg { display:flex; padding:4px; background:#e9e3e7; border-radius:13px; gap:4px; }
+  .seg button { flex:1; min-height:42px; border:0; border-radius:10px; background:transparent; padding:0 10px; color:var(--muted); font-weight:645; }
+  .seg button[aria-pressed=true] { color:var(--accent); background:var(--surface); box-shadow:0 1px 5px #34222d14; }
+  .tip { border-top:1px solid #ded5dd; margin-top:27px; padding-top:18px; font-size:13px; }
+  .app { display:flex; flex-direction:column; min-height:670px; height:calc(100dvh - 104px); max-height:940px; border:1px solid #ded5dd; border-radius:30px; background:var(--surface); overflow:hidden; box-shadow:0 20px 50px #33222e16; }
+  .top { min-height:79px; padding:13px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; }
+  .top h2 { margin:0; letter-spacing:-.035em; font-size:27px; line-height:1.17; }
+  .top .sub { margin:2px 0 0; font-size:12px; }
+  .top .grow { flex:1; min-width:0; }
+  .avatar,.icon { display:grid; place-items:center; text-decoration:none; flex:none; width:46px; height:46px; border:0; border-radius:16px; background:var(--soft); color:var(--accent); font-weight:760; }
+  .icon { width:auto; min-width:46px; padding:0 12px; }
+  .screen { flex:1; overflow:auto; padding:20px; background:linear-gradient(180deg,var(--surface),#faf7f6); }
+  .screen h3 { margin:0; font-size:16px; }
+  .screen p { margin:0; }
+  .muted,.sub { color:var(--muted); }
+  .toolbar { display:flex; gap:8px; margin-bottom:13px; }
+  .search { flex:1; min-width:0; }
+  input:not([type=checkbox]),select,textarea { width:100%; min-height:47px; background:var(--surface); color:var(--ink); border:1px solid #cfc2cd; border-radius:12px; padding:10px 12px; }
+  input.search { background:#f3eef1; border-color:#ede4ec; }
+  textarea { min-height:86px; resize:vertical; }
+  .chips { display:flex; flex-wrap:wrap; gap:7px; padding-bottom:14px; }
+  .chip { border:1px solid #e3d8e1; border-radius:999px; background:var(--surface); min-height:43px; padding:0 13px; font-weight:670; font-size:13px; }
+  .chip[aria-pressed=true] { background:var(--soft); color:var(--accent); border-color:#e0cddd; }
+  .section { margin:4px 0 10px; color:var(--muted); font-size:13px; font-weight:720; }
+  .stack { display:grid; gap:9px; }
+  .card,.panel { background:var(--surface); border:1px solid var(--line); border-radius:17px; padding:15px; text-align:left; }
+  button.card { width:100%; display:block; }
+  button.card:hover { border-color:#b99aac; background:#fffaff; }
+  .card .row,.row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .card .row + .row, .card p { margin-top:6px; }
+  .card .description { color:var(--muted); font-size:13px; }
+  .card .name { font-weight:740; font-size:16px; }
+  .card .meta { font-size:12px; color:var(--muted); }
+  .badge { padding:4px 8px; white-space:nowrap; border-radius:8px; background:#eee8ed; color:#514351; font-size:12px; font-weight:720; }
+  .badge.ready,.badge.issued,.badge.shipped,.badge.done { background:var(--green-bg); color:var(--green); }
+  .badge.progress,.badge.running { background:var(--amber-bg); color:var(--amber); }
+  .badge.routing { background:var(--blue-bg); color:var(--blue); }
+  .money { font-weight:750; white-space:nowrap; }
+  .amount { font-size:30px; line-height:1; letter-spacing:-.035em; }
+  .empty { text-align:center; border:1px dashed #d9cbd6; border-radius:17px; padding:30px 15px; color:var(--muted); }
+  .footer { padding:11px 20px; border-top:1px solid var(--line); background:var(--surface); }
+  .primary,.secondary,.danger { min-height:48px; border:0; border-radius:14px; padding:0 16px; font-weight:720; text-align:center; }
+  .primary { width:100%; background:var(--accent); color:#fff; }
+  .secondary { background:var(--soft); color:var(--accent); }
+  .danger { background:#f6e5e6; color:#842c3b; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; }
+  .actions > button,.actions > a { flex:1; }
+  .actions a { display:grid; align-items:center; text-decoration:none; }
+  .nav { display:flex; padding:5px 8px max(6px,env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:#f5eef3; }
+  .nav button { flex:1; min-height:55px; border:0; background:transparent; border-radius:13px; font-size:12px; color:var(--muted); font-weight:630; }
+  .nav button[aria-current=page] { color:var(--accent); background:#e9dbe6; font-weight:760; }
+  .nav .nav-icon { display:block; font-size:18px; line-height:1.18; }
+  .fields { display:grid; gap:13px; }
+  .fields label { display:grid; gap:5px; font-size:13px; font-weight:680; }
+  .fields .check,.check { display:flex; align-items:center; column-gap:9px; min-height:44px; }
+  input[type=checkbox] { width:19px; height:19px; accent-color:var(--accent); }
+  .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .block + .block { margin-top:18px; }
+  .block h3 { margin-bottom:10px; }
+  .line-item { padding:6px 0; display:grid; grid-template-columns:minmax(0,1fr) 70px 82px; gap:8px; align-items:center; }
+  .line-item label { font-size:12px; }
+  .line-item input { min-width:0; }
+  .line-item + .line-item { border-top:1px solid var(--line); }
+  .panel .actions { margin-top:10px; }
+  .notice { margin-bottom:13px; background:#f1e7ee; border-radius:12px; padding:11px 12px; color:var(--accent); font-size:13px; }
+  .product-thumb { width:48px; height:48px; border-radius:13px; object-fit:cover; background:var(--soft); }
+  .photos { display:flex; flex-wrap:wrap; gap:9px; margin-bottom:10px; }
+  .photo { width:90px; }
+  .photo img { width:90px; height:74px; object-fit:cover; display:block; border-radius:10px; }
+  .photo button { font-size:12px; min-height:44px; }
+  .photo-view { border:0; background:none; padding:0; }
+  .image-preview { width:100%; max-height:60dvh; object-fit:contain; }
+  .toast { position:fixed; z-index:4; left:50%; bottom:22px; transform:translateX(-50%); padding:12px 18px; max-width:90vw; border-radius:13px; background:#2e242b; color:white; box-shadow:0 8px 18px #24152033; }
+  dialog { width:min(calc(100vw - 32px),440px); max-height:85dvh; border:1px solid var(--line); border-radius:20px; background:var(--surface); color:var(--ink); padding:19px; }
+  dialog::backdrop { background:#261a27aa; }
+  dialog h3 { margin:0 0 14px; }
+  dialog .actions { margin-top:14px; }
+  @media(max-width:800px) { .workspace { gap:25px; padding:25px 20px; } .app { height:calc(100dvh - 50px); } }
+  @media(max-width:650px) {
+    .workspace { display:flex; flex-direction:column; padding:0; gap:0; }
+    .intro { width:100%; padding:11px 14px; background:#eee7ec; display:flex; align-items:center; gap:10px; }
+    .intro .mark,.intro h1,.intro p,.intro .demo-label { display:none; }
+    .intro .brand { font-size:13px; }
+    .intro .seg { flex:1; }
+    .intro .seg button { font-size:12px; min-height:36px; }
+    .app { width:100%; height:calc(100dvh - 66px); min-height:430px; max-height:none; border-radius:0; border:0; }
+    .top,.screen,.footer { padding-left:15px; padding-right:15px; }
+  }
+</style>
+</head>
+<body>
+<div class="workspace">
+  <aside class="intro">
+    <div class="brand"><span class="mark" aria-hidden="true">◆</span> Marshmallow</div>
+    <h1>Заказы и доставка</h1>
+    <p>Интерактивный прототип Android на демонстрационных данных.</p>
+    <span class="demo-label" id="roleLabel">Роль в прототипе</span>
+    <div class="seg" id="roles" role="group" aria-labelledby="roleLabel"></div>
+    <p class="tip">Откройте заказ, чтобы проверить состав, оплату и выдачу. В роли курьера доступны назначенные доставки.</p>
+  </aside>
+  <section class="app" aria-label="Прототип Marshmallow">
+    <header class="top" id="top"></header>
+    <main class="screen" id="screen"></main>
+    <div class="footer" id="footer" hidden></div>
+    <nav class="nav" id="nav" aria-label="Разделы"></nav>
+  </section>
+</div>
+<dialog id="dialog"></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script>
+
+const $ = id => document.getElementById(id);
+const escape = value => String(value ?? "").replace(/[&<>"']/g, char => (
+  {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]
+));
+const rubles = new Intl.NumberFormat("ru-RU", {style:"currency",currency:"RUB",minimumFractionDigits:0});
+const money = amount => rubles.format(amount);
+const today = new Date();
+function date(offset) {
+  const local = new Date(today.getFullYear(),today.getMonth(),today.getDate()+offset,12);
+  return [local.getFullYear(),String(local.getMonth()+1).padStart(2,"0"),String(local.getDate()).padStart(2,"0")].join("-");
+}
+const dateLabel = value => value ? new Date(value+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long"}) : "Без даты";
+const labels = {queued:"В очереди",progress:"В работе",ready:"Готов",routing:"В доставке",shipped:"Доставлен",issued:"Выдан",new:"Новая",running:"В процессе",done:"Выполнена"};
+const sections = {orders:["Заказы","▤"],deliveries:["Доставки","◈"],clients:["Клиенты","◎"],goods:["Товары","▦"]};
+const clients = [
+  {id:1,name:"Анна Кузнецова",phone:"9001234501",address:"ул. Садовая, 12",channels:["PHONE","WHATSAPP"],active:true,note:"Позвонить перед доставкой"},
+  {id:2,name:"Мария Волкова",phone:"9001234502",address:"ул. Парковая, 6",channels:["SMS","WHATSAPP"],active:true,note:""},
+  {id:3,name:"Елена Орлова",phone:"9001234503",address:"ул. Центральная, 18",channels:["PHONE"],active:true,note:""},
+  {id:4,name:"Ирина Ким",phone:"9001234504",address:"ул. Набережная, 4",channels:["PHONE"],active:true,note:""}
+];
+const goods = [
+  {id:1,name:"Ванильное облако",price:950,description:"Классический ванильный зефир, коробка 6 шт.",active:true,photos:[],history:[{on:date(-9),price:900}]},
+  {id:2,name:"Малина и роза",price:1100,description:"Зефир с малиновым пюре, коробка 6 шт.",active:true,photos:[],history:[]},
+  {id:3,name:"Подарочный набор",price:1850,description:"Три вкуса, коробка 12 шт.",active:true,photos:[],history:[]},
+  {id:4,name:"Чёрная смородина",price:1050,description:"Ягодный зефир, коробка 6 шт.",active:true,photos:[],history:[]}
+];
+const original = {clients,goods,orders:[
+  {id:1048,client:1,deadline:date(0),prepay:950,paid:0,delivery:true,status:"routing",address:clients[0].address,phone:clients[0].phone,note:"Упаковать в подарочную коробку",lines:[{good:1,qty:2,price:950,done:true},{good:2,qty:1,price:1100,done:true}]},
+  {id:1049,client:2,deadline:date(0),prepay:500,paid:0,delivery:false,status:"ready",address:"",phone:clients[1].phone,note:"Заберёт после 16:00",lines:[{good:3,qty:1,price:1850,done:true}]},
+  {id:1050,client:3,deadline:date(1),prepay:0,paid:0,delivery:false,status:"progress",address:"",phone:clients[2].phone,note:"",lines:[{good:2,qty:1,price:1100,done:true},{good:4,qty:2,price:1050,done:false}]},
+  {id:1051,client:4,deadline:date(2),prepay:0,paid:0,delivery:true,status:"queued",address:clients[3].address,phone:clients[3].phone,note:"",lines:[{good:1,qty:1,price:950,done:false}]},
+  {id:1047,client:3,deadline:date(-1),prepay:0,paid:1850,delivery:false,status:"issued",address:"",phone:clients[2].phone,note:"",lines:[{good:3,qty:1,price:1850,done:true}]}
+],deliveries:[
+  {id:34,day:date(0),from:"14:00",until:"18:00",executor:"Алексей Смирнов",note:"Сначала заказ на Садовую",orders:[1048]}
+],profiles:{maker:{name:"София Морозова",email:"sofia@example.test"},courier:{name:"Алексей Смирнов",email:"alex@example.test"}},
+invites:[{id:1,email:"alex@example.test",from:"sofia@example.test",accepted:true}]};
+let db;
+try { db = JSON.parse(localStorage.getItem("marshmallow-design-v1")) || structuredClone(original); }
+catch { db=structuredClone(original); }
+
+const state = {role:"maker",section:"orders",page:"list",query:"",filters:{},draft:null,orderTab:"main"};
+const profile = () => db.profiles[state.role];
+const byId = (list,id) => list.find(item => item.id===Number(id));
+const total = order => Math.round(order.lines.reduce((sum,line)=>sum+line.qty*line.price,0)*100)/100;
+const due = order => Math.max(0,Math.round((total(order)-order.prepay-order.paid)*100)/100);
+const nextId = list => Math.max(0,...list.map(item=>item.id))+1;
+const badge = status => `<span class="badge ${status}">${labels[status]}</span>`;
+const buyer = order => byId(db.clients,order.client)?.name || "Клиент не выбран";
+const titleOf = line => byId(db.goods,line.good)?.name || "Товар";
+const deliveryState = delivery => {
+  const orders = delivery.orders.map(id=>byId(db.orders,id)).filter(Boolean);
+  const shipped = orders.filter(order=>order.status==="shipped").length;
+  return shipped === 0 ? "new" : shipped === orders.length ? "done" : "running";
+};
+const activeFilter = () => state.filters[state.section] || {};
+const empty = text => `<div class="empty">${escape(text)}</div>`;
+const action = (label,name,value="",style="secondary") =>
+  `<button type="button" class="${style}" data-action="${name}" data-value="${escape(value)}">${escape(label)}</button>`;
+const chip = (label,name,value,active) =>
+  `<button type="button" class="chip" data-action="${name}" data-value="${value}" aria-pressed="${active}">${escape(label)}</button>`;
+const field = (label,name,value="",type="text",attributes="") =>
+  `<label>${escape(label)}<input name="${name}" type="${type}" value="${escape(value)}" ${attributes}></label>`;
+const note = (label,value) => `<label>${escape(label)}<textarea name="note">${escape(value)}</textarea></label>`;
+const options = (values,selected) => values.map(([value,label]) =>
+  `<option value="${escape(value)}" ${String(value)===String(selected)?"selected":""}>${escape(label)}</option>`).join("");
+const panel = (title,content) => `<section class="block panel"><h3>${escape(title)}</h3>${content}</section>`;
+function persist(message) {
+  try { localStorage.setItem("marshmallow-design-v1",JSON.stringify(db)); }
+  catch { toast("Данные сохранены до закрытия страницы"); return; }
+  if(message) toast(message);
+}
+let toastTimer;
+function toast(message) {
+  $("toast").textContent=message;
+  $("toast").hidden=false;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>$("toast").hidden=true,4300);
+}
+function list(section=state.section) {
+  state.section=section; state.page="list"; state.query=""; state.draft=null;
+  render(true);
+}
+function switchRole(role) {
+  state.role=role;
+  list(role==="maker"?"orders":"deliveries");
+}
+function details(id) {
+  const source = byId(db[state.section],id);
+  if (!source) return;
+  state.page="detail"; state.draft=structuredClone(source); state.orderTab="main";
+  render(true);
+}
+function create() {
+  const defaults={
+    orders:{id:null,client:"",deadline:date(1),prepay:0,paid:0,delivery:false,status:"queued",address:"",phone:"",note:"",lines:[]},
+    deliveries:{id:null,day:date(0),from:"14:00",until:"18:00",executor:db.profiles.courier.name,note:"",orders:[]},
+    clients:{id:null,name:"",phone:"",address:"",note:"",channels:["PHONE"],active:true},
+    goods:{id:null,name:"",price:"",description:"",active:true,photos:[],history:[]}
+  };
+  state.page="detail"; state.draft=defaults[state.section]; state.orderTab="main"; render(true);
+}
+function matched(...values) {
+  const query=state.query.trim().toLocaleLowerCase("ru");
+  return values.some(value=>String(value??"").toLocaleLowerCase("ru").includes(query));
+}
+function inRange(value,filter) {
+  return (!filter.from || value>=filter.from) && (!filter.to || value<=filter.to);
+}
+function card(description,id) {
+  return `<button type="button" class="card" data-action="details" data-value="${id}">${description}</button>`;
+}
+function showOrders() {
+  const f=activeFilter();
+  const status=f.status || "active";
+  const rows=db.orders.filter(order=>matched(order.id,buyer(order),order.phone) && inRange(order.deadline,f)
+    && (status==="all" || (status==="active" ? !["issued","shipped"].includes(order.status) : status===order.status)))
+    .sort((a,b)=>a.deadline.localeCompare(b.deadline)||b.id-a.id);
+  if (!rows.length) return empty("Заказы по этим условиям не найдены.");
+  const groups=Map.groupBy ? Map.groupBy(rows,row=>row.deadline) : rows.reduce((map,row)=>map.set(row.deadline,[...(map.get(row.deadline)||[]),row]),new Map());
+  return Array.from(groups,([day,orders])=>`
+    <div class="block"><div class="section">${day===date(0)?"Сегодня · ":""}${dateLabel(day)}</div>
+      <div class="stack">${orders.map(order=>card(`
+        <div class="row"><span class="meta">№ ${order.id} · ${order.delivery?"Доставка":"Самовывоз"}</span>${badge(order.status)}</div>
+        <div class="row"><span class="name">${escape(buyer(order))}</span><span class="money">${money(total(order))}</span></div>
+        <p class="description">${escape(order.lines.map(line=>titleOf(line)+" × "+line.qty).join(" · "))}</p>
+      `,order.id)).join("")}</div></div>`).join("");
+}
+function showDeliveries() {
+  const f=activeFilter();
+  const rows=db.deliveries.filter(delivery=>matched(delivery.id,delivery.executor) && inRange(delivery.day,f)
+    && (state.role==="maker" || delivery.executor===profile().name)
+    && (!f.status || f.status==="all" || f.status===deliveryState(delivery)))
+    .sort((a,b)=>a.day.localeCompare(b.day)||a.from.localeCompare(b.from));
+  return rows.length?`<div class="stack">${rows.map(delivery=>card(`
+    <div class="row"><span class="meta">№ ${delivery.id} · ${dateLabel(delivery.day)}</span>${badge(deliveryState(delivery))}</div>
+    <div class="row"><span class="name">${escape(delivery.from)}–${escape(delivery.until)}</span><span>${delivery.orders.length} зак.</span></div>
+    <p class="description">${escape(delivery.executor||"Исполнитель не назначен")}</p>
+  `,delivery.id)).join("")}</div>`:empty("Доставок по этим условиям нет.");
+}
+function showCatalog() {
+  const isClient=state.section==="clients";
+  const f=activeFilter();
+  const rows=db[state.section].filter(item=>matched(item.name,item.phone)
+    && (f.status==="all" || item.active===(f.status!=="archive"))).sort((a,b)=>a.name.localeCompare(b.name,"ru"));
+  return rows.length?`<div class="stack">${rows.map(item=>card(`
+    <div class="row">
+      ${!isClient&&item.photos[0]?`<img class="product-thumb" src="${escape(item.photos[0])}" alt="">`:""}
+      <span class="name">${escape(item.name)}</span>
+      ${isClient ? `<span class="meta">${item.active?"":"В архиве"}</span>` : `<span class="money">${money(item.price)}</span>`}
+    </div>
+    <p class="description">${escape(isClient ? [formatPhone(item.phone),item.address].filter(Boolean).join(" · ") : item.description)}</p>
+  `,item.id)).join("")}</div>`:empty("Подходящих записей нет.");
+}
+function formatPhone(number) {
+  return number ? "+7 "+number.replace(/^(\d{3})(\d{3})(\d{2})(\d{2})$/,"$1 $2-$3-$4") : "";
+}
+function listResults() {
+  return state.section==="orders"?showOrders():state.section==="deliveries"?showDeliveries():showCatalog();
+}
+function renderList() {
+  const type=state.section, f=activeFilter();
+  const catalog=type==="clients" || type==="goods";
+  const current=f.status||(type==="deliveries"?"all":"active");
+  const presets=type==="orders"?[["active","Активные"],["ready","Готовые"],["all","Все"]]
+    :type==="deliveries"?[["all","Все"],["new","Новые"],["running","В процессе"],["done","Выполненные"]]
+    :[["active","Активные"],["archive","Архив"],["all","Все"]];
+  const placeholders={orders:"Имя клиента или номер заказа",deliveries:"Номер или исполнитель",clients:"Имя или телефон",goods:"Название товара"};
+  return `<div class="toolbar">
+    <input class="search" id="search" type="search" placeholder="${placeholders[type]}" aria-label="Поиск" value="${escape(state.query)}">
+    ${catalog?"":action("Фильтры","filter")}
+  </div>
+  <div class="chips">${presets.map(([value,label])=>chip(label,"status-filter",value,current===value)).join("")}</div>
+  ${f.from||f.to?`<div class="notice">${f.from?dateLabel(f.from):"Без начала"} — ${f.to?dateLabel(f.to):"Без окончания"}</div>`:""}
+  <div id="results" aria-live="polite">${listResults()}</div>`;
+}
+
+function orderDetails(order) {
+  const locked=["routing","shipped","issued"].includes(order.status);
+  const tabs=`<div class="seg block" role="group" aria-label="Карточка заказа">
+    <button data-action="order-tab" data-value="main" aria-pressed="${state.orderTab==="main"}">Информация</button>
+    <button data-action="order-tab" data-value="lines" aria-pressed="${state.orderTab==="lines"}">Позиции · ${order.lines.length}</button>
+  </div>`;
+  if(state.orderTab==="lines") {
+    const rows=order.lines.map((line,i)=>`<div class="line-item">
+      <label class="check"><input type="checkbox" data-line="${i}" data-key="done" ${line.done?"checked":""} ${locked?"disabled":""}>${escape(titleOf(line))}</label>
+      <label>Кол-во<input aria-label="Количество ${escape(titleOf(line))}" type="number" min="1" value="${line.qty}" data-line="${i}" data-key="qty" ${locked?"disabled":""}></label>
+      <label>Цена, ₽<input aria-label="Цена ${escape(titleOf(line))}" type="number" min="0.01" step="0.01" value="${line.price}" data-line="${i}" data-key="price" ${locked?"disabled":""}></label>
+      ${locked?"":action("Убрать","remove-line",i)}
+    </div>`).join("");
+    return tabs+panel("Состав заказа",(rows||empty("Добавьте первую позицию."))+
+      (!locked?`<div class="actions">${action("Добавить товар","pick-good")}</div>`:""));
+  }
+  const customerOptions=[["","Выбрать клиента"],...db.clients.filter(c=>c.active||c.id===order.client).map(c=>[c.id,c.name])];
+  const delivery=db.deliveries.find(item=>item.orders.includes(order.id));
+  const contact=panel("Клиент и срок",`<div class="fields">
+    <label>Клиент<select name="client" ${locked?"disabled":""}>${options(customerOptions,order.client)}</select></label>
+    ${field("Срок заказа","deadline",order.deadline,"date",locked?"disabled":"required")}
+    <label>Получение<select name="delivery" ${locked?"disabled":""}>${options([["0","Самовывоз"],["1","Доставка"]],order.delivery?"1":"0")}</select></label>
+    ${order.delivery?field("Адрес","address",order.address,"text",locked?"disabled":"required"):""}
+    ${field("Телефон · 10 цифр","phone",order.phone,"tel",locked?"disabled":"maxlength=10")}
+    ${locked ? `<p class="muted">${escape(order.note)}</p>` : note("Комментарий",order.note)}
+  </div>`);
+  const summary=panel("Оплата",`<div class="row"><span class="muted">Всего</span><strong>${money(total(order))}</strong></div>
+    <div class="row"><span class="muted">Получено</span><strong>${money(order.prepay+order.paid)}</strong></div>
+    <div class="row" style="margin-top:8px"><span>К оплате</span><strong class="amount">${money(due(order))}</strong></div>
+    ${locked?"":`<div class="fields" style="margin-top:14px">${field("Предоплата, ₽","prepay",order.prepay,"number","min=0 step=0.01")}</div>
+    <div class="actions">${action(due(order)>0?"Принять оплату":"Оплачено","pay")}</div>`}`);
+  const dispatch=order.delivery?panel("Доставка",delivery
+    ?`<p>№ ${delivery.id} · ${dateLabel(delivery.day)} · ${escape(delivery.executor||"Без исполнителя")}</p>
+      <div class="actions">${action("Открыть доставку","open-delivery",delivery.id)}</div>`
+    :`<p class="muted">Готовый сохранённый заказ можно добавить в доставку.</p>
+      ${order.status==="ready"&&order.id?`<div class="actions">${action("Добавить в доставку","assign-order")}</div>`:""}`):"";
+  const communication=order.id ? panel("Связь с клиентом",`
+    <div class="row"><span>Уведомление о заказе</span><strong>${order.notified?"Клиент уведомлён":"Ожидает"}</strong></div>
+    <div class="actions">${action("Связаться","contact",order.id)}
+      ${action(order.notified?"Снять отметку":"Клиент уведомлён","notification")}</div>`) : "";
+  const issue=!locked&&!order.delivery&&order.lines.length&&order.lines.every(line=>line.done)
+    ?`<div class="block actions">${action("Выдать заказ","issue")}</div>`:"";
+  const remove=order.id&&!locked&&order.prepay+order.paid===0
+    ?`<div class="block actions">${action("Удалить заказ","delete-order","","danger")}</div>`:"";
+  return tabs+`<div class="block row"><span class="muted">${order.delivery?"Доставка":"Самовывоз"}</span>${badge(order.status)}</div>`
+    +summary+contact+dispatch+communication+issue+remove;
+}
+function deliveryDetails(delivery) {
+  const editable=state.role==="maker";
+  const editAttrs=editable?"required":"disabled";
+  const orders=delivery.orders.map(id=>byId(db.orders,id)).filter(Boolean);
+  return panel("Дата и исполнитель",`<div class="fields">
+    ${field("Дата","day",delivery.day,"date",editAttrs)}
+    <div class="two">${field("С","from",delivery.from,"time",editAttrs)}${field("До","until",delivery.until,"time",editAttrs)}</div>
+    <label>Исполнитель<select name="executor" ${editable?"":"disabled"}>${options([["","Не назначен"],[db.profiles.courier.name,db.profiles.courier.name],[db.profiles.maker.name,db.profiles.maker.name]],delivery.executor)}</select></label>
+    ${editable?note("Комментарий",delivery.note):`<p class="muted">${escape(delivery.note)}</p>`}
+  </div>`)+panel("Заказы в доставке",`<div class="stack">${orders.map(order=>`<article class="card">
+    <div class="row"><strong>№ ${order.id} · ${escape(buyer(order))}</strong>${badge(order.status)}</div>
+    <p class="description">${escape(order.address)} · ${escape(formatPhone(order.phone))}</p>
+    <p class="description">${escape(order.lines.map(line=>titleOf(line)+" × "+line.qty).join(" · "))}</p>
+    <div class="row" style="margin-top:10px"><span>К оплате</span><strong>${money(due(order))}</strong></div>
+    <div class="actions">${action("Связаться","contact",order.id)}
+    ${order.status==="routing"?action("Отметить доставленным","ship",order.id):""}
+    ${editable&&order.status!=="shipped"?action("Убрать","remove-delivery-order",order.id):""}</div>
+  </article>`).join("")||empty("В доставке пока нет заказов.")}</div>
+  ${editable?`<div class="actions">${action("Добавить заказы","pick-orders")}</div>`:""}`)
+  +(editable&&delivery.id&&deliveryState(delivery)!=="done"?`<div class="block actions">${action("Удалить доставку","delete-delivery","","danger")}</div>`:"");
+}
+function clientDetails(client) {
+  return panel("Контакты",`<div class="fields">
+    ${field("Имя","name",client.name,"text","required")}
+    ${field("Телефон · 10 цифр","phone",client.phone,"tel","maxlength=10 required")}
+    ${field("Адрес по умолчанию","address",client.address)}
+    ${note("Комментарий",client.note)}
+  </div>`)+panel("Способы связи",`<div class="chips">
+    ${[["PHONE","Звонок"],["SMS","SMS"],["WHATSAPP","WhatsApp"]].map(([value,label])=>chip(label,"channel",value,client.channels.includes(value))).join("")}</div>`)
+  +(client.id?`<div class="block actions">${action(client.active?"В архив":"Восстановить","archive","","danger")}</div>`:"");
+}
+function goodDetails(good) {
+  return panel("О товаре",`<div class="fields">
+    ${field("Название","name",good.name,"text","required")}
+    ${field("Цена, ₽","price",good.price,"number","min=0.01 step=0.01 required")}
+    <label>Описание<textarea name="description">${escape(good.description)}</textarea></label>
+  </div>`)+panel("Фотографии",`<div class="photos">${good.photos.map((photo,i)=>`<div class="photo">
+    <button class="photo-view" type="button" data-action="view-photo" data-value="${i}" aria-label="Открыть фото">
+      <img src="${escape(photo)}" alt="${i===0?"Главное фото":"Фото товара"}"></button>
+    ${i===0?"<small>Главное</small>":action("Главное","primary-photo",i)}
+    ${action("Убрать","remove-photo",i)}</div>`).join("")}</div>
+    <div class="fields"><label>Добавить фото<input type="file" id="photo-input" accept="image/png,image/jpeg,image/webp"></label></div>`)
+  +panel("История цены",good.history.length?good.history.map(entry=>`<div class="row"><span>${dateLabel(entry.on)}</span><strong>${money(entry.price)}</strong></div>`).join(""):empty("Изменений цены пока нет."))
+  +(good.id?`<div class="block actions">${action(good.active?"В архив":"Восстановить","archive","","danger")}</div>`:"");
+}
+function renderProfile() {
+  const person=profile();
+  const invitations=db.invites.filter(invite=>invite.from===person.email || invite.email===person.email);
+  return panel("Личные данные",`<form class="fields" data-dialog="profile">
+      ${field("Имя","name",person.name,"text","required")}
+      <p class="muted">${escape(person.email)}</p>
+      <button class="primary">Сохранить профиль</button></form>
+      <div class="actions">${action("Сменить пароль","password")}${action("Выйти","logout")}</div>`)
+  +panel("Приглашения",`<div class="stack">${invitations.map(invite=>`<div class="row">
+      <span>${escape(invite.from===person.email?invite.email:invite.from)}<br><small class="muted">${invite.from===person.email?"Исходящее":"Входящее"}</small></span>
+      ${invite.accepted?'<span class="badge done">Принято</span>':invite.email===person.email?action("Принять","accept-invite",invite.id):action("Удалить","delete-invite",invite.id)}
+      </div>`).join("")||empty("Приглашений пока нет.")}</div>
+      ${state.role==="maker"?`<div class="actions">${action("Пригласить","invite")}</div>`:""}`);
+}
+function renderAuth() {
+  const form=state.page;
+  if(form==="verify") return panel("Подтверждение почты",`<form class="fields" data-dialog="verify">
+    <p>Письмо отправлено на ${escape(state.email)}. В прототипе используйте код 123456.</p>
+    ${field("Код подтверждения","code","","text","inputmode=numeric required maxlength=6")}
+    <button class="primary">Подтвердить</button>${action("Отправить код снова","resend")}</form>`);
+  const registration=form==="register";
+  return panel(registration?"Создать аккаунт":"Вход",`<form class="fields" data-dialog="${form}">
+    ${registration?`<div class="two">${field("Имя","firstName","","text","required")}${field("Фамилия","lastName","","text","required")}</div>`:""}
+    ${field("Почта","email","","email","required autocomplete=username")}
+    ${field("Пароль","password","","password","required minlength=6")}
+    ${registration?`<label>Роль<select name="role">${options([["maker","Производство"],["courier","Курьер"]],state.role)}</select></label>`:""}
+    <button class="primary">${registration?"Зарегистрироваться":"Войти"}</button>
+    ${action(registration?"У меня есть аккаунт":"Создать аккаунт",registration?"logout":"registration")}
+  </form>`);
+}
+function render(resetScroll=false) {
+  const roles=$("roles");
+  roles.innerHTML=[["maker","Производство"],["courier","Курьер"]].map(([value,label])=>
+    `<button data-action="role" data-value="${value}" aria-pressed="${state.role===value}">${label}</button>`).join("");
+  const auth=["login","register","verify"].includes(state.page);
+  const pageTitles={orders:"Заказ",deliveries:"Доставка",clients:"Клиент",goods:"Товар"};
+  const detail=state.page==="detail";
+  const title=auth?"Marshmallow":state.page==="profile"?"Профиль":detail
+    ?(state.draft.id ? pageTitles[state.section]+" № "+state.draft.id : {orders:"Новый заказ",deliveries:"Новая доставка",clients:"Новый клиент",goods:"Новый товар"}[state.section])
+    :sections[state.section][0];
+  const initials=profile().name.split(" ").slice(0,2).map(part=>part[0]).join("");
+  $("top").innerHTML=`${(detail||state.page==="profile")?'<button class="icon" data-action="back" aria-label="Назад">←</button>':""}
+    <div class="grow"><h2>${escape(title)}</h2>
+    ${state.page==="list"?`<p class="sub">${state.role==="maker"?"Производство":"Курьер"}</p>`:""}</div>
+    ${state.page==="list"?`<button class="avatar" data-action="profile" aria-label="Открыть профиль">${escape(initials)}</button>`:""}`;
+  $("screen").innerHTML=auth?renderAuth():state.page==="profile"?renderProfile():detail
+    ?({orders:orderDetails,deliveries:deliveryDetails,clients:clientDetails,goods:goodDetails}[state.section])(state.draft):renderList();
+  const footer=$("footer");
+  const createLabel={orders:"Новый заказ",deliveries:"Новая доставка",clients:"Новый клиент",goods:"Новый товар"};
+  const canEdit=detail&&state.role==="maker"&&(state.section!=="orders"||!["routing","issued","shipped"].includes(state.draft.status));
+  footer.innerHTML=canEdit?action("Сохранить","save","","primary"):
+    state.page==="list"&&state.role==="maker"?action(createLabel[state.section],"create","","primary"):"";
+  footer.hidden=!footer.innerHTML;
+  const nav=$("nav");
+  nav.hidden=auth||state.page!=="list";
+  nav.style.display=nav.hidden?"none":"flex";
+  nav.innerHTML=Object.entries(sections).filter(([key])=>state.role==="maker"||key==="deliveries").map(([key,[label,icon]])=>
+    `<button data-action="section" data-value="${key}" ${key===state.section?'aria-current="page"':""}>
+      <span class="nav-icon" aria-hidden="true">${icon}</span>${label}</button>`).join("");
+  if(resetScroll) $("screen").scrollTop=0;
+}
+
+function dialog(title,content) {
+  $("dialog").innerHTML=`<h3>${escape(title)}</h3>${content}`;
+  if(!$("dialog").open) $("dialog").showModal();
+}
+function modalForm(title,operation,content,submit) {
+  dialog(title,`<form class="fields" data-dialog="${operation}">${content}
+    <div class="actions">${action("Отмена","close")}<button class="primary">${escape(submit)}</button></div>
+  </form>`);
+}
+function ask(title,operation,text,submit) {
+  modalForm(title,operation,`<p>${escape(text)}</p>`,submit);
+}
+function getFilterOptions() {
+  const values=state.section==="orders"?["queued","progress","ready","routing","shipped","issued"]:["new","running","done"];
+  return [["all","Все статусы"],...values.map(status=>[status,labels[status]])];
+}
+function choose(title,actionName,items) {
+  dialog(title,`<div class="stack">${items.map(([id,text])=>action(text,actionName,id)).join("")||empty("Нет доступных записей.")}</div>
+    <div class="actions">${action("Закрыть","close")}</div>`);
+}
+function availableOrders(delivery) {
+  return db.orders.filter(order=>order.delivery&&["ready","routing"].includes(order.status)
+    && !db.deliveries.some(item=>item.id!==delivery.id&&item.orders.includes(order.id)));
+}
+function changeLine(input) {
+  const line=state.draft.lines[Number(input.dataset.line)];
+  const key=input.dataset.key;
+  line[key]=key==="done"?input.checked:(input.value===""?0:Number(input.value));
+}
+function updateDetail(input) {
+  if(!state.draft || $("dialog").contains(input)) return;
+  if(input.hasAttribute("data-line")) { changeLine(input); return; }
+  const key=input.name;
+  if(!key) return;
+  const draft=state.draft;
+  if(key==="client") {
+    const client=byId(db.clients,input.value);
+    draft.client=client?.id||"";
+    draft.address=client?.address||"";
+    draft.phone=client?.phone||"";
+  } else if(key==="delivery") {
+    draft.delivery=input.value==="1";
+  } else if(["price","prepay"].includes(key)) {
+    draft[key]=input.value===""?"":Number(input.value);
+  } else if(key in draft) {
+    draft[key]=input.value;
+  }
+  if(key==="delivery"||key==="client") render();
+}
+document.addEventListener("input",event=>{
+  const input=event.target;
+  if(input.id==="search") {
+    state.query=input.value;
+    $("results").innerHTML=listResults();
+  } else if(input.tagName!=="SELECT"&&input.type!=="checkbox") updateDetail(input);
+});
+document.addEventListener("change",event=>{
+  const input=event.target;
+  if(input.tagName==="SELECT"||input.type==="checkbox") updateDetail(input);
+  if(input.id==="photo-input"&&input.files[0]) {
+    const file=input.files[0], draft=state.draft;
+    if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>2*1024*1024) {
+      toast("Выберите JPG, PNG или WebP до 2 МБ."); return;
+    }
+    const reader=new FileReader();
+    reader.onload=()=>{ if(state.draft===draft) { draft.photos.push(reader.result); render(); } };
+    reader.readAsDataURL(file);
+  }
+});
+function validate(section,draft) {
+  if(section==="orders") {
+    if(!draft.client||!draft.deadline||!draft.lines.length) return "Укажите клиента, срок и хотя бы одну позицию.";
+    if(draft.lines.some(line=>!Number.isInteger(line.qty)||line.qty<1||!(line.price>0))) return "Проверьте количество и цены позиций.";
+    if(draft.prepay<0) return "Предоплата должна быть неотрицательной.";
+    if(draft.delivery&&(!draft.address.trim()||!/^\d{10}$/.test(draft.phone))) return "Для доставки укажите адрес и телефон из 10 цифр.";
+  } else if(section==="deliveries") {
+    if(!draft.day||!draft.from||!draft.until||draft.from>draft.until) return "Проверьте дату и интервал доставки.";
+  } else if(section==="clients") {
+    if(!draft.name.trim()||!/^\d{10}$/.test(draft.phone)||!draft.channels.length) return "Укажите имя, телефон из 10 цифр и способ связи.";
+  } else if(!draft.name.trim()||!(draft.price>0)) return "Укажите название и цену товара.";
+  return "";
+}
+function save(status) {
+  const section=state.section, draft=state.draft;
+  const error=validate(section,draft);
+  if(error) { toast(error); return false; }
+  const old=byId(db[section],draft.id);
+  if(section==="orders") {
+    draft.prepay=Number(draft.prepay)||0;
+    draft.status=status || (draft.lines.every(line=>line.done)?"ready":draft.lines.some(line=>line.done)||draft.status!=="queued"?"progress":"queued");
+  }
+  if(section==="deliveries") {
+    for(const id of old?.orders || []) {
+      if(!draft.orders.includes(id)) {
+        const order=byId(db.orders,id);
+        if(order.status==="routing") order.status="ready";
+      }
+    }
+    for(const id of draft.orders) {
+      const order=byId(db.orders,id);
+      if(order.status==="ready") order.status="routing";
+    }
+  }
+  if(section==="goods"&&old&&old.price!==draft.price) draft.history.unshift({on:date(0),price:old.price});
+  if(!old) draft.id=nextId(db[section]);
+  db[section]=db[section].filter(item=>item.id!==draft.id).concat(structuredClone(draft));
+  persist(status==="issued"?"Заказ выдан":"Изменения сохранены");
+  list();
+  return true;
+}
+function close() { $("dialog").close(); }
+function back() {
+  if(state.page==="detail") {
+    const current=byId(db[state.section],state.draft.id);
+    if(!current||JSON.stringify(current)!==JSON.stringify(state.draft)) {
+      ask("Закрыть карточку?","discard","Правки в карточке будут сброшены.","Закрыть");
+      return;
+    }
+  }
+  list();
+}
+const actions={
+  role:switchRole, section:list, details, create, back, close, save:()=>save(),
+  profile:()=>{state.page="profile";render(true);},
+  "status-filter":value=>{state.filters[state.section]={...activeFilter(),status:value};render();},
+  filter:()=>{
+    const f=activeFilter();
+    modalForm("Фильтры","filter",`<label>Статус<select name="status">${options(getFilterOptions(),f.status||"all")}</select></label>
+      <div class="two">${field("С даты","from",f.from,"date")}${field("По дату","to",f.to,"date")}</div>
+      ${action("Сбросить","reset-filter")}`,"Применить");
+  },
+  "reset-filter":()=>{delete state.filters[state.section];close();render();},
+  "order-tab":value=>{state.orderTab=value;render(true);},
+  "pick-good":()=>choose("Товары","add-line",db.goods.filter(good=>good.active).map(good=>[good.id,good.name+" · "+money(good.price)])),
+  "add-line":id=>{
+    const good=byId(db.goods,id);
+    const line=state.draft.lines.find(item=>item.good===good.id);
+    if(line) {line.qty++;line.done=false;}
+    else state.draft.lines.push({good:good.id,qty:1,price:good.price,done:false});
+    close(); render();
+  },
+  "remove-line":index=>{state.draft.lines.splice(Number(index),1);render();},
+  pay:()=>{
+    const outstanding=due(state.draft);
+    if(outstanding===0) {toast("Заказ уже оплачен.");return;}
+    modalForm("Принять оплату","pay",field("Получено, ₽","amount",outstanding,"number",`required min=0.01 max=${outstanding} step=0.01`),"Записать");
+  },
+  issue:()=>{
+    if(due(state.draft)>0) {toast("Перед выдачей примите остаток оплаты.");return;}
+    ask("Выдать заказ?","issue","Заказ будет отмечен как выданный.","Выдать");
+  },
+  "delete-order":()=>ask("Удалить заказ?","delete-order","Запись будет удалена из демо-заказов.","Удалить"),
+  "delete-delivery":()=>ask("Удалить доставку?","delete-delivery","Невручённые заказы вернутся в список готовых.","Удалить"),
+  "open-delivery":id=>{state.section="deliveries";details(id);},
+  "assign-order":()=>choose("Выбрать доставку","assign",db.deliveries.filter(item=>deliveryState(item)!=="done")
+    .map(item=>[item.id,"№ "+item.id+" · "+dateLabel(item.day)+" · "+item.from+"–"+item.until])),
+  assign:id=>{
+    const delivery=byId(db.deliveries,id), order=byId(db.orders,state.draft.id);
+    if(!order||order.status!=="ready"||!order.delivery||JSON.stringify(order)!==JSON.stringify(state.draft)
+      ||db.deliveries.some(item=>item.orders.includes(order.id))) {
+      toast("Сначала сохраните готовый заказ с получением «Доставка».");return;
+    }
+    order.status="routing";
+    delivery.orders.push(order.id);
+    state.draft=structuredClone(order); close(); persist("Заказ добавлен в доставку"); render();
+  },
+  "pick-orders":()=>{
+    const delivery=state.draft;
+    const orders=availableOrders(delivery);
+    modalForm("Выбрать заказы","pick-orders",orders.map(order=>`<label class="check">
+      <input type="checkbox" name="order" value="${order.id}" ${delivery.orders.includes(order.id)?"checked":""}>
+      № ${order.id} · ${escape(buyer(order))}
+    </label>`).join("")||empty("Готовых заказов для доставки пока нет."),"Добавить");
+  },
+  "remove-delivery-order":id=>{state.draft.orders=state.draft.orders.filter(orderId=>orderId!==Number(id));render();},
+  contact:id=>{
+    const order=byId(db.orders,id), client=byId(db.clients,order.client);
+    choose("Связаться · "+formatPhone(order.phone),"contact-demo",(client?.channels||["PHONE"])
+      .map(channel=>[channel,{PHONE:"Позвонить",SMS:"SMS",WHATSAPP:"WhatsApp"}[channel]]));
+  },
+  "contact-demo":()=>{close();toast("Демонстрация канала связи. Звонок или сообщение не отправлены.");},
+  notification:()=>{
+    const order=byId(db.orders,state.draft.id);
+    order.notified=!order.notified;
+    state.draft.notified=order.notified;
+    persist(order.notified?"Клиент отмечен как уведомлённый":"Отметка об уведомлении снята");
+    render();
+  },
+  ship:id=>{
+    const order=byId(db.orders,id);
+    if(!state.draft.id) {toast("Сохраните доставку перед изменением статуса заказа.");return;}
+    const outstanding=due(order);
+    modalForm("Подтвердить доставку","ship",`<input type="hidden" name="id" value="${order.id}">
+      <p>№ ${order.id} · ${escape(buyer(order))}</p>
+      ${field("Получено при доставке, ₽","amount",outstanding,"number",`required min=0 max=${outstanding} step=0.01`)}`,"Доставлено");
+  },
+  channel:value=>{
+    const channels=state.draft.channels;
+    state.draft.channels=channels.includes(value)?channels.filter(channel=>channel!==value):channels.concat(value);
+    render();
+  },
+  archive:()=>ask(state.draft.active?"Переместить в архив?":"Восстановить запись?","archive",
+    state.draft.active?"Запись исчезнет из списка активных.":"Запись вернётся в список активных.",state.draft.active?"В архив":"Восстановить"),
+  "view-photo":index=>dialog("Фото товара",`<img class="image-preview" src="${escape(state.draft.photos[Number(index)])}" alt="Фото товара">
+    <div class="actions">${action("Закрыть","close")}</div>`),
+  "primary-photo":index=>{const [photo]=state.draft.photos.splice(Number(index),1);state.draft.photos.unshift(photo);render();},
+  "remove-photo":index=>{state.draft.photos.splice(Number(index),1);render();},
+  password:()=>modalForm("Сменить пароль","password",field("Новый пароль","password","","password","required minlength=6"),"Сохранить"),
+  invite:()=>modalForm("Пригласить курьера","invite",field("Почта","email","","email","required"),"Пригласить"),
+  "accept-invite":id=>{byId(db.invites,id).accepted=true;persist("Приглашение принято");render();},
+  "delete-invite":id=>{db.invites=db.invites.filter(item=>item.id!==Number(id));persist("Приглашение удалено");render();},
+  logout:()=>{state.page="login";render(true);},
+  registration:()=>{state.page="register";render(true);},
+  resend:()=>toast("Демонстрационный код · 123456")
+};
+const forms={
+  filter:(data,form)=>{
+    const from=data.get("from"),to=data.get("to");
+    if(from&&to&&from>to) {toast("Начало периода не может быть позже окончания.");return;}
+    state.filters[state.section]={status:data.get("status"),from,to};close();render();
+  },
+  pay:data=>{state.draft.paid+=Number(data.get("amount"));close();toast("Оплата внесена. Сохраните заказ.");render();},
+  issue:()=>{if(save("issued"))close();},
+  discard:()=>{close();list();},
+  "delete-order":()=>{
+    db.orders=db.orders.filter(order=>order.id!==state.draft.id);
+    close();persist("Заказ удалён");list();
+  },
+  "delete-delivery":()=>{
+    for(const id of state.draft.orders) {const order=byId(db.orders,id); if(order.status==="routing")order.status="ready";}
+    db.deliveries=db.deliveries.filter(delivery=>delivery.id!==state.draft.id);
+    close();persist("Доставка удалена");list();
+  },
+  "pick-orders":data=>{
+    const locked=state.draft.orders.filter(id=>byId(db.orders,id)?.status==="shipped");
+    state.draft.orders=locked.concat(data.getAll("order").map(Number));close();render();
+  },
+  ship:data=>{
+    const order=byId(db.orders,data.get("id"));
+    if(order?.status!=="routing") {close();toast("Статус заказа уже изменился.");return;}
+    order.paid+=Number(data.get("amount"));order.status="shipped";
+    close();persist("Заказ доставлен");render();
+  },
+  archive:()=>{
+    const item=byId(db[state.section],state.draft.id);
+    item.active=!item.active;
+    close();persist(item.active?"Запись восстановлена":"Запись в архиве");list();
+  },
+  profile:data=>{
+    const oldName=profile().name, newName=String(data.get("name")).trim();
+    if(!newName) {toast("Укажите имя.");return;}
+    profile().name=newName;
+    for(const delivery of db.deliveries) if(delivery.executor===oldName) delivery.executor=newName;
+    persist("Профиль обновлён");render();
+  },
+  password:()=>{close();toast("Пароль изменён в демо-сценарии.");},
+  invite:data=>{
+    const email=data.get("email");
+    if(db.invites.some(item=>item.email===email&&item.from===profile().email)) {toast("Приглашение уже есть.");return;}
+    db.invites.push({id:nextId(db.invites),email,from:profile().email,accepted:false});
+    close();persist("Приглашение добавлено в прототип");render();
+  },
+  login:data=>switchRole(data.get("email")===db.profiles.courier.email?"courier":state.role),
+  register:data=>{
+    state.email=data.get("email");state.name=[data.get("firstName"),data.get("lastName")].join(" ").trim();
+    state.role=data.get("role");state.page="verify";render(true);
+  },
+  verify:data=>{
+    if(data.get("code")!=="123456"){toast("Для демо введите 123456.");return;}
+    db.profiles[state.role]={name:state.name,email:state.email};
+    persist();switchRole(state.role);
+  }
+};
+document.addEventListener("click",event=>{
+  const button=event.target.closest("[data-action]");
+  if(button) actions[button.dataset.action]?.(button.dataset.value);
+});
+document.addEventListener("submit",event=>{
+  const form=event.target;
+  if(!form.dataset.dialog) return;
+  event.preventDefault();
+  forms[form.dataset.dialog]?.(new FormData(form),form);
+});
+render(true);
+</script>
+</body>
+</html>

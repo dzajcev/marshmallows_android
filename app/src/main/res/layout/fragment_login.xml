@@ -1,71 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/bg_primary"
-    android:padding="24dp"
-    tools:context=".fragments.LoginFragment">
-
-    <!-- Контейнер для центрирования всего блока по вертикали -->
-    <androidx.constraintlayout.widget.ConstraintLayout
-        android:id="@+id/loginContainer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.4">
-
-        <!-- Логотип (Опционально, можно заменить src на иконку вашего приложения) -->
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/marsh_surface" android:fillViewport="true">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:gravity="center" android:padding="28dp">
         <ImageView
-            android:id="@+id/logoImage"
-            android:layout_width="80dp"
-            android:layout_height="80dp"
-            android:layout_marginBottom="24dp"
-            android:src="@mipmap/ic_launcher"
-            app:layout_constraintBottom_toTopOf="@+id/titleText"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            tools:ignore="ContentDescription" />
-
-        <!-- Заголовок -->
+            android:layout_width="84dp" android:layout_height="84dp"
+            android:contentDescription="@null" android:src="@drawable/marsh_swirl"/>
         <TextView
-            android:id="@+id/titleText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="32dp"
-            android:text="Вход"
-            android:textColor="?attr/colorPrimary"
-            android:textSize="28sp"
-            android:textStyle="bold"
-            app:layout_constraintBottom_toTopOf="@+id/layoutLogin"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent" />
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp" android:text="@string/app_name"
+            android:textSize="33sp" android:fontFamily="serif"
+            android:textColor="@color/marsh_accent"/>
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:layout_marginBottom="34dp"
+            android:text="Заказы и доставка" android:textSize="16sp"
+            android:textColor="@color/marsh_muted"/>
 
-        <!-- Поле Логин -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutLogin"
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:hint="Почта"
-            app:startIconDrawable="@drawable/ic_person_24"
-            app:layout_constraintBottom_toTopOf="@+id/layoutPassword"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent">
+            android:hint="Электронная почта"
+            app:startIconDrawable="@drawable/ic_person_24">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/txtLogin"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:autofillHints="username"
+                android:imeOptions="actionNext"
                 android:inputType="textEmailAddress"
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- Поле Пароль -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutPassword"
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
@@ -74,20 +47,18 @@
             android:layout_marginBottom="32dp"
             android:hint="Пароль"
             app:endIconMode="password_toggle"
-            app:startIconDrawable="@drawable/ic_lock_24"
-            app:layout_constraintBottom_toTopOf="@+id/btnLogin"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent">
+            app:startIconDrawable="@drawable/ic_lock_24">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/txtPassword"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:autofillHints="password"
+                android:imeOptions="actionDone"
                 android:inputType="textPassword"
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- Кнопка Войти -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnLogin"
             android:layout_width="match_parent"
@@ -97,23 +68,15 @@
             android:text="Войти"
             android:textColor="@android:color/white"
             android:textSize="16sp"
-            app:cornerRadius="28dp"
-            app:layout_constraintBottom_toTopOf="@+id/btnRegistration"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent" />
+            app:cornerRadius="16dp" />
 
-        <!-- Кнопка Регистрация -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnRegistration"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Регистрация"
-            android:textColor="?attr/colorPrimary"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent" />
+            android:text="Создать аккаунт"
+            android:textColor="?attr/colorPrimary" />
 
-    </androidx.constraintlayout.widget.ConstraintLayout>
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+    </LinearLayout>
+</ScrollView>

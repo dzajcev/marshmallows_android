@@ -1,14 +1,24 @@
 package com.dzaitsev.marshmallow.fragments;
 
+import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.MenuHost;
@@ -23,6 +33,7 @@ import com.dzaitsev.marshmallow.dto.Client;
 import com.dzaitsev.marshmallow.dto.LinkChannel;
 import com.dzaitsev.marshmallow.service.NetworkService;
 import com.dzaitsev.marshmallow.service.api.ClientsApi;
+import com.dzaitsev.marshmallow.utils.ContactPhone;
 import com.dzaitsev.marshmallow.utils.GsonHelper;
 import com.dzaitsev.marshmallow.utils.StringUtils;
 import com.dzaitsev.marshmallow.utils.navigation.Navigation;
@@ -30,6 +41,7 @@ import com.dzaitsev.marshmallow.utils.network.NetworkExecutorHelper;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 
 public class ClientCardFragment extends Fragment implements IdentityFragment {
     public static final String IDENTITY = "clientCardFragment";
@@ -38,6 +50,82 @@ public class ClientCardFragment extends Fragment implements IdentityFragment {
     private Client incomingClient;
     private Client client;
 
+
+    private final ActivityResultLauncher<Intent> pickContact = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (binding == null || result.getResultCode() != Activity.RESULT_OK) return;
+                Intent data = result.getData();
+                Uri uri = data == null ? null : data.getData();
+                if (uri == null || !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
+                    contactError(R.string.contact_unavailable);
+                    return;
+                }
+                var view = binding;
+                var context = requireContext().getApplicationContext();
+                String draftName = view.clientCardName.getText().toString();
+                String draftNumber = view.clientCardPhone.getRawText();
+                view.pickContact.setEnabled(false);
+                CompletableFuture.supplyAsync(() -> readContact(context.getContentResolver(), uri))
+                        .whenCompleteAsync((contact, error) -> {
+                            if (binding != view) return;
+                            view.pickContact.setEnabled(true);
+                            if (error != null || contact == null) {
+                                contactError(R.string.contact_unavailable);
+                            } else if (contact.phone == null) {
+                                contactError(R.string.contact_wrong_phone);
+                            } else if (draftName.equals(view.clientCardName.getText().toString())
+                                    && Objects.equals(draftNumber, view.clientCardPhone.getRawText())) {
+                                applyContact(contact);
+                            }
+                        }, context.getMainExecutor());
+            });
+
+    private record Contact(String name, String phone) {}
+
+    private static Contact readContact(ContentResolver resolver, Uri uri) {
+        // Only query the phone row granted by the system picker.
+        try (Cursor cursor = resolver.query(uri, new String[]{Phone.DISPLAY_NAME, Phone.NUMBER},
+                null, null, null)) {
+            if (cursor == null || !cursor.moveToFirst()) return null;
+            String name = cursor.getString(cursor.getColumnIndexOrThrow(Phone.DISPLAY_NAME));
+            String phone = ContactPhone.normalize(cursor.getString(cursor.getColumnIndexOrThrow(Phone.NUMBER)));
+            name = name == null ? "" : name.trim();
+            if (name.length() > 200 || Objects.equals(ContactPhone.normalize(name), phone)) name = "";
+            return new Contact(name, phone);
+        }
+    }
+
+    private void contactError(int text) {
+        Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show();
+    }
+
+    private void applyContact(Contact contact) {
+        var view = binding;
+        String draft = view.clientCardName.getText().toString();
+        String phone = view.clientCardPhone.getRawText();
+        String name = contact.name.isEmpty() ? draft : contact.name;
+        Runnable fill = () -> {
+            if (binding != view) return;
+            view.clientCardName.setText(name);
+            view.clientCardPhone.setText(contact.phone);
+            view.clientCardName.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.field_background));
+            view.clientCardPhone.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.field_background));
+            if (name.trim().isEmpty()) {
+                view.clientCardName.requestFocus();
+                contactError(R.string.contact_name_required);
+            }
+        };
+        if ((!draft.trim().isEmpty() && !draft.equals(name)) || (!StringUtils.isEmpty(phone) && !phone.equals(contact.phone))) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.contact_replace)
+                    .setMessage(getString(R.string.contact_preview, name, contact.phone))
+                    .setNegativeButton(R.string.cancel_label, null)
+                    .setPositiveButton(R.string.contact_replace_action, (dialog, which) -> fill.run())
+                    .show();
+        } else {
+            fill.run();
+        }
+    }
 
     private final Navigation.OnBackListener backListener = fragment -> {
         if (ClientCardFragment.IDENTITY.equals(fragment.identity())) {
@@ -134,7 +222,16 @@ public class ClientCardFragment extends Fragment implements IdentityFragment {
                 }
             }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
         }
-        // ---------------------------
+        if (client.getId() == null) {
+            binding.pickContact.setVisibility(View.VISIBLE);
+            binding.pickContact.setOnClickListener(v -> {
+                try {
+                    pickContact.launch(new Intent(Intent.ACTION_PICK).setType(Phone.CONTENT_TYPE));
+                } catch (ActivityNotFoundException | SecurityException unavailable) {
+                    contactError(R.string.contact_unavailable);
+                }
+            });
+        }
 
         binding.clientCardName.setText(client.getName());
         binding.clientCardName.setOnKeyListener(keyListener);
@@ -190,17 +287,13 @@ public class ClientCardFragment extends Fragment implements IdentityFragment {
 
     private void save() {
         boolean fail = false;
-        if (StringUtils.isEmpty(binding.clientCardName.getText().toString())) {
+        if (binding.clientCardName.getText().toString().trim().isEmpty()) {
             binding.clientCardName.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.field_error));
             fail = true;
         }
         if (StringUtils.isEmpty(binding.clientCardPhone.getRawText())
                 || binding.clientCardPhone.getRawText().length() != 10) {
             binding.clientCardPhone.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.field_error));
-            fail = true;
-        }
-        if (binding.linkChannelSelector.isEmpty()) {
-            binding.linkChannelSelector.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.field_error));
             fail = true;
         }
         if (fail) {
@@ -219,7 +312,7 @@ public class ClientCardFragment extends Fragment implements IdentityFragment {
     private void fillClient() {
         client.setId(incomingClient.getId());
         client.setActive(incomingClient.getId() == null || incomingClient.isActive());
-        client.setName(binding.clientCardName.getText().toString());
+        client.setName(binding.clientCardName.getText().toString().trim());
         client.setComment(binding.clientCardComment.getText().toString());
         client.setLinkChannels(getLinkChannels());
         client.setDefaultDeliveryAddress(binding.clientCardDelivery.getText().toString());

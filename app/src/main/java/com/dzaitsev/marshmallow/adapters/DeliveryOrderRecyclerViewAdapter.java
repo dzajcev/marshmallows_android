@@ -12,9 +12,9 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 
 import com.dzaitsev.marshmallow.R;
-import com.dzaitsev.marshmallow.components.AlertDialogComponent;
+import android.app.AlertDialog;
 import com.dzaitsev.marshmallow.components.LinkChannelPicker;
-import com.dzaitsev.marshmallow.components.MoneyPicker;
+
 import com.dzaitsev.marshmallow.components.OrderSimpleDialog;
 import com.dzaitsev.marshmallow.dto.Order;
 import com.dzaitsev.marshmallow.dto.OrderStatus;
@@ -39,7 +39,7 @@ public class DeliveryOrderRecyclerViewAdapter extends AbstractRecyclerViewAdapte
     }
 
     public interface SaveOrderListener {
-        void save(Order original, Order updated);
+        void save(Order order);
     }
 
     public class RecycleViewHolder extends AbstractRecyclerViewHolder<Order> {
@@ -90,49 +90,18 @@ public class DeliveryOrderRecyclerViewAdapter extends AbstractRecyclerViewAdapte
             deliveryOrderShipped.setOnClickListener(v -> {
                 Order order = getItem();
                 if (saveOrderListener != null && order.getOrderStatus() == OrderStatus.IN_DELIVERY) {
-                    double remaining = calcToPay(order);
-                    if (remaining > 0) {
-                        AlertDialogComponent.showDialog(getView().getContext(), "Оплата", "Деньги получены?",
-                                new AlertDialogComponent.Action() {
-                                    @Override
-                                    public void doIn() {
-                                        MoneyPicker.builder(getView().getContext())
-                                                .setTitle("Укажите сумму")
-                                                .setInitialValue(remaining)
-                                                .setMinValue(0.01)
-                                                .setMaxValue(remaining)
-                                                .positiveButton(value -> markDeliveryOrder(order, value))
-                                                .build()
-                                                .show();
-                                    }
-
-                                    @Override
-                                    public ActionType getAction() {
-                                        return ActionType.POSITIVE;
-                                    }
-                                }, new AlertDialogComponent.Action() {
-                                    @Override
-                                    public void doIn() {
-                                        markDeliveryOrder(order, 0d);
-                                    }
-
-                                    @Override
-                                    public ActionType getAction() {
-                                        return ActionType.NEGATIVE;
-                                    }
-                                });
-                    } else {
-                        markDeliveryOrder(order, 0d);
+                    String message = "Заказ №" + order.getId() + " передан клиенту?";
+                    if (calcToPay(order) > 0) {
+                        message += " Оплату отдельно отмечает владелец в карточке заказа.";
                     }
+                    new AlertDialog.Builder(v.getContext())
+                            .setTitle("Вручение заказа")
+                            .setMessage(message)
+                            .setNegativeButton("Отмена", null)
+                            .setPositiveButton("Вручён", (dialog, which) -> saveOrderListener.save(order))
+                            .show();
                 }
             });
-        }
-
-        private void markDeliveryOrder(Order order, double payment) {
-            Order updated = order.clone();
-            updated.setPaySum(Optional.ofNullable(order.getPaySum()).orElse(0d) + payment);
-            updated.setOrderStatus(OrderStatus.SHIPPED);
-            saveOrderListener.save(order, updated);
         }
 
         @Override

@@ -29,7 +29,7 @@ import com.dzaitsev.marshmallow.utils.navigation.Navigation;
 import com.dzaitsev.marshmallow.utils.network.NetworkExecutorHelper;
 
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
+
 
 public class UserCardFragment extends Fragment implements IdentityFragment, MenuProvider {
     public static final String IDENTITY = "userCardFragment";
@@ -110,19 +110,21 @@ public class UserCardFragment extends Fragment implements IdentityFragment, Menu
                         .saveMyInfo(new SaveMyInfoRequest(firstName, lastName)))
                         .invoke(response -> {
                             if (response.isSuccessful()) {
-                                Toast.makeText(getContext(), "Данные успешно сохранены", Toast.LENGTH_SHORT).show();
+                                AuthorizationHelper.getInstance().getUserData().ifPresent(user -> {
+                                    user.setFirstName(firstName);
+                                    user.setLastName(lastName);
+                                    AuthorizationHelper.getInstance().updateUserData(user);
+                                });
+                                if (isAdded()) Toast.makeText(requireContext(), "Данные сохранены", Toast.LENGTH_SHORT).show();
                             } else {
                                 Toast.makeText(getContext(), "Ошибка при сохранении данных", Toast.LENGTH_SHORT).show();
                             }
                         });
             }
         });
-        final AtomicBoolean changePasswordIsVisible = new AtomicBoolean(false);
-        changeStateChangePassword(changePasswordIsVisible.get());
-        binding.btnChangePassword.setOnClickListener(v -> {
-            changeStateChangePassword(!changePasswordIsVisible.get());
-            changePasswordIsVisible.set(!changePasswordIsVisible.get());
-        });
+        changeStateChangePassword(false);
+        binding.btnChangePassword.setOnClickListener(v ->
+                changeStateChangePassword(binding.cardPassword.getVisibility() != View.VISIBLE));
         binding.txtLastName.setOnFocusChangeListener(restoreStateListener);
         binding.txtFirstName.setOnFocusChangeListener(restoreStateListener);
         binding.txtConfirmPassword.setOnFocusChangeListener(restoreStateListener);
@@ -151,11 +153,9 @@ public class UserCardFragment extends Fragment implements IdentityFragment, Menu
                         .invoke(response -> {
                             if (response.isSuccessful()) {
                                 Toast.makeText(getContext(), "Пароль успешно изменен", Toast.LENGTH_SHORT).show();
-                                AuthorizationHelper.getInstance().getSignInRequest()
-                                        .ifPresent(signInRequest -> {
-                                            signInRequest.setPassword(s);
-                                            AuthorizationHelper.getInstance().updateSignInRequest(signInRequest);
-                                        });
+                                AuthorizationHelper.getInstance().updateSignInRequest(null);
+                                AuthorizationHelper.getInstance().updateUserData(null);
+                                NetworkService.getInstance().refreshToken(null);
                                 Navigation.getNavigation().forward(LoginFragment.IDENTITY);
                             } else {
                                 Toast.makeText(getContext(), "Ошибка при изменении пароля", Toast.LENGTH_SHORT).show();
@@ -167,16 +167,11 @@ public class UserCardFragment extends Fragment implements IdentityFragment, Menu
     }
 
     private void changeStateChangePassword(boolean state) {
-        if (state) {
-            binding.btnChangePassword.setText("Скрыть");
-            binding.btnSavePassword.setVisibility(View.VISIBLE);
-            binding.txtChangePassword.setVisibility(View.VISIBLE);
-            binding.txtConfirmPassword.setVisibility(View.VISIBLE);
-        } else {
-            binding.btnChangePassword.setText("Изменить пароль");
-            binding.btnSavePassword.setVisibility(View.GONE);
-            binding.txtChangePassword.setVisibility(View.GONE);
-            binding.txtConfirmPassword.setVisibility(View.GONE);
+        binding.cardPassword.setVisibility(state ? View.VISIBLE : View.GONE);
+        binding.btnChangePassword.setText(state ? "Скрыть" : "Изменить пароль");
+        if (!state) {
+            binding.txtChangePassword.setText(null);
+            binding.txtConfirmPassword.setText(null);
         }
     }
 

@@ -22,18 +22,13 @@ public class SendWhatsappService {
 
 
     public void send(Context context, String number, String text) {
+        Uri uri = Uri.parse("https://api.whatsapp.com/send").buildUpon()
+                .appendQueryParameter("phone", number)
+                .appendQueryParameter("text", text).build();
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            String url = "https://api.whatsapp.com/send?phone="
-                    + number
-                    + "&text=" + text;
-            i.setPackage("com.whatsapp");
-            i.setData(Uri.parse(url));
-            if (i.resolveActivity(context.getPackageManager()) != null) {
-                context.startActivity(i);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
+            context.startActivity(new Intent(Intent.ACTION_VIEW, uri).setPackage("com.whatsapp"));
+        } catch (android.content.ActivityNotFoundException e) {
+            android.widget.Toast.makeText(context, "WhatsApp не установлен", android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 }

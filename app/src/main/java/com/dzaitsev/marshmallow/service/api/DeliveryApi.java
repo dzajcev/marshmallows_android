@@ -21,7 +21,11 @@ public interface DeliveryApi {
     Call<ResultResponse<Delivery>> getDelivery(@Path("id") Integer deliveryId);
 
     @GET("delivery")
-    Call<ResultResponse<List<Delivery>>> getDeliveries(@Query("start") LocalDate start, @Query("end") LocalDate end, @Query("statuses") List<DeliveryStatus> statuses);
+    Call<ResultResponse<List<Delivery>>> getDeliveriesPage(@Query("start") LocalDate start, @Query("end") LocalDate end, @Query("statuses") List<DeliveryStatus> statuses, @Query("page") int page, @Query("size") int size);
+
+    default Call<ResultResponse<List<Delivery>>> getDeliveries(LocalDate start, LocalDate end, List<DeliveryStatus> statuses) {
+        return new ListCall<>(page -> getDeliveriesPage(start, end, statuses, page, 100));
+    }
 
     @POST("delivery")
     Call<ResultResponse<Void>> createDelivery(@Body Delivery delivery);

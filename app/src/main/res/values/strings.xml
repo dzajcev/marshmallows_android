@@ -31,8 +31,8 @@
     <string name="filter_running">В работе</string>
     <string name="filter_completed">Выполнены</string>
     <string name="filter_archive">Архив</string>
-    <string name="search_orders">Клиент или номер заказа</string>
-    <string name="search_deliveries">Номер или исполнитель</string>
+    <string name="search_orders">Поиск заказов</string>
+    <string name="search_deliveries">Поиск доставок</string>
     <string name="search_by_name">Поиск по названию</string>
     <string name="search_clients">Имя или телефон</string>
     <string name="empty_orders">Заказы по этим условиям не найдены</string>
@@ -83,4 +83,18 @@
     <string name="save_label">Сохранить</string>
     <string name="cancel_label">Отмена</string>
     <string name="payment_updated">Оплата внесена. Сохраните заказ.</string>
+    <string name="code_sent_to">Введите код из письма на %1$s. Срок действия — %2$d мин.</string>
+    <string name="desc_plus">Увеличить количество</string>
+    <string name="desc_minus">Уменьшить количество</string>
+    <string name="desc_mainphoto">Основная фотография товара</string>
+    <string name="desc_imageviewitem">Фотография товара</string>
+    <string name="desc_primary_image">Основное фото</string>
+    <string name="desc_expandicon">Свернуть или раскрыть параметры</string>
+    <string name="pick_contact">Из телефонной книги</string>
+    <string name="contact_unavailable">Не удалось открыть контакт. Введите имя и номер вручную.</string>
+    <string name="contact_wrong_phone">Нужен номер с кодом +7 без добавочного. Выберите другой номер или введите его вручную.</string>
+    <string name="contact_replace">Заменить введённые данные?</string>
+    <string name="contact_replace_action">Заменить</string>
+    <string name="contact_preview">%1$s\n+7 %2$s</string>
+    <string name="contact_name_required">Укажите имя клиента</string>
 </resources>

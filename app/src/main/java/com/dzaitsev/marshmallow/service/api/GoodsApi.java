@@ -16,7 +16,11 @@ import retrofit2.http.Query;
 
 public interface GoodsApi {
     @GET("goods")
-    Call<ResultResponse<List<Good>>> getGoods(@Query("is-active") Boolean bool);
+    Call<ResultResponse<List<Good>>> getGoodsPage(@Query("is-active") Boolean bool, @Query("page") int page, @Query("size") int size);
+
+    default Call<ResultResponse<List<Good>>> getGoods(Boolean bool) {
+        return new ListCall<>(page -> getGoodsPage(bool, page, 100));
+    }
 
     @GET("goods/{id}")
     Call<ResultResponse<Good>> getGood(@Path("id") Integer goodId);

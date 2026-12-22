@@ -106,7 +106,7 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
                     .setMinValue(0.01)
                     .setMaxValue(remaining)
                     .positiveButton(amount -> {
-                        order.setPaySum(Optional.ofNullable(order.getPaySum()).orElse(0d) + amount);
+                        order.setPaySum(MoneyUtils.addPayment(order.getPaySum(), amount));
                         bindSums();
                     }).build().show();
         });
@@ -184,7 +184,7 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
         binding.cbDelivery.setOnCheckedChangeListener((buttonView, isChecked) -> {
             getOrderCardBundle().getOrder().setNeedDelivery(isChecked);
             viewModel.notifyDeliveryChanged();
-            binding.deliveryCard.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            binding.deliveryCard.setVisibility(isChecked && order.getId() != null ? View.VISIBLE : View.GONE);
             binding.addressLayout.setVisibility(isChecked ? View.VISIBLE : View.GONE);
             if (isChecked) checkDeliveryStatus();
         });
@@ -225,7 +225,7 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
             }
         });
 
-        binding.deliveryCard.setVisibility(order.isNeedDelivery() ? View.VISIBLE : View.GONE);
+        binding.deliveryCard.setVisibility(order.isNeedDelivery() && order.getId() != null ? View.VISIBLE : View.GONE);
         if (order.isNeedDelivery()) checkDeliveryStatus();
     }
 
@@ -323,7 +323,7 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
         binding.tvToPay.setText(MoneyUtils.moneyWithCurrencyToString(remaining));
         binding.tvToPay.setTextColor(ContextCompat.getColor(requireContext(), remaining == 0d ? R.color.green : R.color.marsh_ink));
         binding.btnPaid.setText(remaining > 0d ? R.string.order_pay_remaining : R.string.order_paid);
-        binding.btnPaid.setEnabled(order.getOrderStatus().isEditable() && remaining > 0d);
+        binding.btnPaid.setEnabled(remaining > 0d);
     }
 
     public static Double calcTotalSum(OrderCardBundle orderCardBundle) {

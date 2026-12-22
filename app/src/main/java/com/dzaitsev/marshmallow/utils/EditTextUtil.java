@@ -26,7 +26,7 @@ public class EditTextUtil {
     }
 
     public static void setText(EditText editText, String text) {
-        editText.post(() -> editText.setText(text));
+        editText.setText(text);
 
     }
 }

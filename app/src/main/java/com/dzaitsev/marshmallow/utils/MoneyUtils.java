@@ -38,8 +38,14 @@ public class MoneyUtils {
         if (money == null) return null;
         String normalized = money.trim().replaceFirst("₽$", "").trim().replace(',', '.');
         if (!normalized.matches("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)")) return null;
+        if (new BigDecimal(normalized).scale() > 2) return null;
         double value = Double.parseDouble(normalized);
         return Double.isFinite(value) ? value : null;
+    }
+
+    public static double addPayment(Double current, double amount) {
+        return BigDecimal.valueOf(current == null ? 0d : current)
+                .add(BigDecimal.valueOf(amount)).setScale(2, RoundingMode.HALF_UP).doubleValue();
     }
 
     public static double remaining(double total, Double prepayment, Double paid) {

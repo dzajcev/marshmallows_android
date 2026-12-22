@@ -14,6 +14,7 @@ import lombok.Setter;
 public class ResultResponse<T> {
     private T data;
     private boolean success;
+    @com.google.gson.annotations.SerializedName(value = "errorMessage", alternate = {"message"})
     private String errorMessage;
     private String errorCode;
 

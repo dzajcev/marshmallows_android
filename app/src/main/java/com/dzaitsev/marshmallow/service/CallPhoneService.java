@@ -1,13 +1,10 @@
 package com.dzaitsev.marshmallow.service;
 
-import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.widget.Toast;
 
-import androidx.core.content.ContextCompat;
 
 public class CallPhoneService {
     private static CallPhoneService callPhoneService;
@@ -24,11 +21,10 @@ public class CallPhoneService {
 
 
     public void call(Context context, String number) {
-        Intent intent = new Intent(Intent.ACTION_CALL, Uri.parse("tel:" + number));
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
-            context.startActivity(intent);
-        } else {
-            Toast.makeText(context, "Нет разрешения на звонки", Toast.LENGTH_SHORT).show();
+        try {
+            context.startActivity(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)));
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(context, "Нет приложения для звонков", Toast.LENGTH_SHORT).show();
         }
     }
 }

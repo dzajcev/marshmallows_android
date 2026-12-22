@@ -28,6 +28,10 @@ public class SendSmsService {
         smsIntent.setData(Uri.parse("sms:" + number));//, "vnd.android-dir/mms-sms"
         smsIntent.putExtra("sms_body", text);
         smsIntent.setPackage(Telephony.Sms.getDefaultSmsPackage(context));
-        context.startActivity(smsIntent);
+        try {
+            context.startActivity(smsIntent);
+        } catch (android.content.ActivityNotFoundException e) {
+            android.widget.Toast.makeText(context, "Нет приложения для SMS", android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 }

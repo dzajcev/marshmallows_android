@@ -71,11 +71,15 @@ public class DeliveriesFragment extends Fragment implements IdentityFragment {
         DeliveryStatus status = selected == R.id.deliveriesNew ? DeliveryStatus.NEW
                 : selected == R.id.deliveriesRunning ? DeliveryStatus.IN_PROGRESS
                 : selected == R.id.deliveriesDone ? DeliveryStatus.DONE : null;
-        mAdapter.setItems(deliveries.stream()
+        List<Delivery> matches = deliveries.stream()
                 .filter(delivery -> status == null || status == delivery.getDeliveryStatus())
                 .filter(delivery -> Objects.toString(delivery.getId(), "").contains(query)
                         || Optional.ofNullable(delivery.getExecutor()).map(User::getFullName).orElse("")
                         .toLowerCase(Locale.ROOT).contains(query))
+                .collect(Collectors.toList());
+        binding.workWeek.showCounts(matches.stream().map(Delivery::getDeliveryDate).collect(Collectors.toList()));
+        mAdapter.setItems(matches.stream()
+                .filter(item -> binding.workWeek.accepts(item.getDeliveryDate()))
                 .sorted(Comparator.comparing(Delivery::getDeliveryDate, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Delivery::getStart, Comparator.nullsLast(Comparator.naturalOrder())))
                 .collect(Collectors.toList()));
@@ -110,6 +114,7 @@ public class DeliveriesFragment extends Fragment implements IdentityFragment {
         binding.deliveryQuickFilters.check(R.id.deliveriesAll);
         binding.deliveryQuickFilters.setOnCheckedStateChangeListener((group, checked) -> applyFilters());
         EditTextUtil.afterChange(binding.deliverySearch, query -> applyFilters());
+        binding.workWeek.bind(this::applyFilters, this::fillItems);
         fillItems();
         binding.deliveryFilter.setOnClickListener(v -> Navigation.getNavigation().forward(DeliveryFilterFragment.IDENTITY, null));
     }

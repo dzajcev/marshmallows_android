@@ -40,10 +40,10 @@ public class MoneyPicker extends View {
         this.money.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         this.money.setBackgroundColor(ContextCompat.getColor(context, R.color.field_background));
 
-        builder.setNegativeButton("CANCEL", (dialog, which) -> {
+        builder.setNegativeButton("Отмена", (dialog, which) -> {
 //do nothing
         });
-        builder.setPositiveButton("Ok", null);
+        builder.setPositiveButton("Принять", null);
         builder.setView(money);
     }
 

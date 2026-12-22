@@ -1,6 +1,5 @@
 package com.dzaitsev.marshmallow.components;
 
-import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.TypedArray;
@@ -11,7 +10,6 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.constraintlayout.widget.ConstraintLayout;
-import androidx.core.content.ContextCompat;
 
 import com.dzaitsev.marshmallow.R;
 import com.dzaitsev.marshmallow.dto.LinkChannel;
@@ -67,13 +65,10 @@ public class LinkChannelSelector extends ConstraintLayout {
         sms.setMode(mode);
         whatsapp = findViewById(R.id.whatsapp);
         whatsapp.setMode(mode);
-        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
-            phone.setVisibility(GONE);
-        }
-        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
-            sms.setVisibility(GONE);
-        }
-        if (!isAppInstalled("com.whatsapp")) {
+        phone.setContentDescription("Звонок");
+        sms.setContentDescription("SMS");
+        whatsapp.setContentDescription("WhatsApp");
+        if (mode != LinkChannelSelectorComponent.Mode.CHECKBOX && !isAppInstalled("com.whatsapp")) {
             whatsapp.setVisibility(GONE);
         }
 

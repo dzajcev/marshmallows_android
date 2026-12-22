@@ -30,7 +30,7 @@
                 android:id="@+id/mainPhoto"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:contentDescription="TODO"
+                android:contentDescription="@string/desc_mainphoto"
                 android:scaleType="centerCrop"
                 tools:srcCompat="@tools:sample/avatars"  />
 
