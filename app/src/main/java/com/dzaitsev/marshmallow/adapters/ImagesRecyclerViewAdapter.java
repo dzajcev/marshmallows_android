@@ -63,10 +63,12 @@ public class ImagesRecyclerViewAdapter extends ListAdapter<Attachment, RecyclerV
                     .error(R.drawable.error)
                     .into(iv.imageViewItem);
             holder.itemView.setOnClickListener(v -> {
-                Attachment a = getItem(holder.getBindingAdapterPosition());
-                if (a != null && a.getUrl() != null) {
+                int adapterPosition = holder.getBindingAdapterPosition();
+                if (adapterPosition == RecyclerView.NO_POSITION) return;
+                Attachment selected = getItem(adapterPosition);
+                if (selected.getUrl() != null) {
                     FullScreenImageDialogFragment dialog = FullScreenImageDialogFragment
-                            .newInstance(image.getUrl());
+                            .newInstance(selected.getUrl());
                     dialog.show(((FragmentActivity) context).getSupportFragmentManager(), "full_screen_image");
                 }
             });

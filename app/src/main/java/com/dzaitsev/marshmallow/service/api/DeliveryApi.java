@@ -12,6 +12,7 @@ import retrofit2.http.Body;
 import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.POST;
+import retrofit2.http.PUT;
 import retrofit2.http.Path;
 import retrofit2.http.Query;
 
@@ -23,7 +24,14 @@ public interface DeliveryApi {
     Call<ResultResponse<List<Delivery>>> getDeliveries(@Query("start") LocalDate start, @Query("end") LocalDate end, @Query("statuses") List<DeliveryStatus> statuses);
 
     @POST("delivery")
-    Call<ResultResponse<Void>> saveDelivery(@Body Delivery good);
+    Call<ResultResponse<Void>> createDelivery(@Body Delivery delivery);
+
+    @PUT("delivery/{id}")
+    Call<ResultResponse<Void>> updateDelivery(@Path("id") Integer id, @Body Delivery delivery);
+
+    default Call<ResultResponse<Void>> saveDelivery(Delivery delivery) {
+        return delivery.getId() == null ? createDelivery(delivery) : updateDelivery(delivery.getId(), delivery);
+    }
 
     @DELETE("delivery/{id}")
     Call<ResultResponse<Void>> deleteDelivery(@Path("id") Integer delivery);

@@ -2,7 +2,8 @@ package com.dzaitsev.marshmallow.utils;
 
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
-import java.text.ParseException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Optional;
 
 public class MoneyUtils {
@@ -34,21 +35,18 @@ public class MoneyUtils {
     }
 
     public static Double stringToDouble(String money) {
-        return Optional.ofNullable(money)
-                .map(m -> StringUtils.isEmpty(m) ? null : m)
-                .map(m -> {
-                    try {
-                        return MONEY_FORMATTER.parse(money);
-                    } catch (ParseException e) {
-                        try {
-                            return MONEY_WITH_CURRENCY_FORMATTER.parse(money);
-                        } catch (ParseException ex) {
-                            throw new RuntimeException(ex);
-                        }
-                    }
-                })
-                .map(Number::doubleValue)
-                .orElse(null);
+        if (money == null) return null;
+        String normalized = money.trim().replaceFirst("₽$", "").trim().replace(',', '.');
+        if (!normalized.matches("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)")) return null;
+        double value = Double.parseDouble(normalized);
+        return Double.isFinite(value) ? value : null;
     }
 
+    public static double remaining(double total, Double prepayment, Double paid) {
+        return BigDecimal.valueOf(total)
+                .subtract(BigDecimal.valueOf(prepayment == null ? 0d : prepayment))
+                .subtract(BigDecimal.valueOf(paid == null ? 0d : paid))
+                .setScale(2, RoundingMode.HALF_UP)
+                .doubleValue();
+    }
 }

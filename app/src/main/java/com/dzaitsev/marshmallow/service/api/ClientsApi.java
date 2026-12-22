@@ -18,19 +18,20 @@ public interface ClientsApi {
     @GET("clients")
     Call<ResultResponse<List<Client>>> getClients(@Query("is-active") Boolean isActive);
 
-    @GET("clients/{id}")
-    Call<ResultResponse<Client>> getClient(@Path("id") Integer clientId);
-
     @POST("clients")
-    Call<Void> saveClient(@Body Client good);
-
-    @DELETE("clients/{id}")
-    Call<Void> deleteClient(@Path("id") Integer clientId);
+    Call<ResultResponse<Void>> createClient(@Body Client client);
 
     @PUT("clients/{id}")
-    Call<Void> restoreClient(@Path("id") Integer clientId);
+    Call<ResultResponse<Void>> updateClient(@Path("id") Integer id, @Body Client client);
+
+    default Call<ResultResponse<Void>> saveClient(Client client) {
+        return client.getId() == null ? createClient(client) : updateClient(client.getId(), client);
+    }
+
+    @DELETE("clients/{id}")
+    Call<ResultResponse<Void>> deleteClient(@Path("id") Integer clientId);
 
     @GET("clients/client-with-orders/{id}")
-    Call<Boolean> checkClientOnOrdersAvailability(@Path("id") Integer clientId);
+    Call<ResultResponse<Boolean>> checkClientOnOrdersAvailability(@Path("id") Integer clientId);
 
 }

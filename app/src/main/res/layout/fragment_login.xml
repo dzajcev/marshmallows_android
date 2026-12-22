@@ -36,7 +36,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="32dp"
-            android:text="Авторизация"
+            android:text="Вход"
             android:textColor="?attr/colorPrimary"
             android:textSize="28sp"
             android:textStyle="bold"
@@ -47,11 +47,11 @@
         <!-- Поле Логин -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutLogin"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:hint="Имя пользователя"
+            android:hint="Почта"
             app:startIconDrawable="@drawable/ic_person_24"
             app:layout_constraintBottom_toTopOf="@+id/layoutPassword"
             app:layout_constraintEnd_toEndOf="parent"
@@ -61,14 +61,14 @@
                 android:id="@+id/txtLogin"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="text"
+                android:inputType="textEmailAddress"
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <!-- Поле Пароль -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutPassword"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="32dp"
@@ -93,7 +93,7 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:layout_marginBottom="16dp"
-            android:backgroundTint="@color/btn_issue_bg"
+            android:backgroundTint="@color/marsh_accent"
             android:text="Войти"
             android:textColor="@android:color/white"
             android:textSize="16sp"

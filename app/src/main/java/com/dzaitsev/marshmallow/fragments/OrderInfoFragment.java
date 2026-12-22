@@ -7,6 +7,9 @@ import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Toast;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -14,13 +17,19 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.dzaitsev.marshmallow.R;
+import com.dzaitsev.marshmallow.components.LinkChannelPicker;
+import com.dzaitsev.marshmallow.components.MoneyPicker;
 import com.dzaitsev.marshmallow.components.OrderSharedViewModel;
 import com.dzaitsev.marshmallow.databinding.FragmentOrderInfoBinding;
 import com.dzaitsev.marshmallow.dto.Delivery;
 import com.dzaitsev.marshmallow.dto.NsiItem;
 import com.dzaitsev.marshmallow.dto.Order;
+import com.dzaitsev.marshmallow.dto.OrderStatus;
 import com.dzaitsev.marshmallow.dto.bundles.OrderCardBundle;
+import com.dzaitsev.marshmallow.service.CallPhoneService;
 import com.dzaitsev.marshmallow.service.NetworkService;
+import com.dzaitsev.marshmallow.service.SendSmsService;
+import com.dzaitsev.marshmallow.service.SendWhatsappService;
 import com.dzaitsev.marshmallow.utils.EditTextUtil;
 import com.dzaitsev.marshmallow.utils.GsonHelper;
 import com.dzaitsev.marshmallow.utils.MoneyUtils;
@@ -65,13 +74,13 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
         binding.cbDelivery.setEnabled(editable);
         binding.etComment.setEnabled(editable);
         binding.etPrePay.setEnabled(editable);
-        binding.btnPaid.setEnabled(editable);
+        binding.addressLayout.setVisibility(order.isNeedDelivery() ? View.VISIBLE : View.GONE);
 
-        if (order.getId() == null) {
+        if (editable) {
             binding.tvClient.setOnClickListener(v -> {
                 Bundle bundle = new Bundle();
                 bundle.putString("orderCardBundle", GsonHelper.serialize(getOrderCardBundle()));
-                Navigation.getNavigation().forward(ClientsFragment.IDENTITY, bundle);
+                ((OrderFragment) requireParentFragment()).openSelector(ClientsFragment.IDENTITY, bundle);
             });
         }
         binding.tvClient.setText(Optional.ofNullable(order.getClient())
@@ -81,30 +90,35 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
         EditTextUtil.setText(binding.phoneNumber, order.getPhone());
         EditTextUtil.setText(binding.etComment, order.getComment());
         EditTextUtil.setText(binding.tvAddress, order.getDeliveryAddress());
-        binding.tvCreated.setText(dateTimeFormatter.format(order.getCreateDate()));
-        binding.etIssueDate.setText(dateTimeFormatter.format(Optional.ofNullable(order.getDeadline())
-                .orElseGet(() -> {
-                    order.setDeadline(LocalDate.now().plusDays(1));
-                    return order.getDeadline();
-                })));
+        binding.tvCreated.setText(Optional.ofNullable(order.getCreateDate()).map(dateTimeFormatter::format).orElse("—"));
+        binding.etIssueDate.setText(Optional.ofNullable(order.getDeadline())
+                .map(dateTimeFormatter::format).orElse(""));
         binding.cbDelivery.setChecked(order.isNeedDelivery());
         binding.etPrePay.setText(MoneyUtils.moneyToString(Optional.ofNullable(order.getPrePaymentSum()).orElse(0d)));
         bindSums();
 
         binding.btnPaid.setOnClickListener(v -> {
-            boolean paid = binding.btnPaid.isSelected();
-            binding.btnPaid.setSelected(!paid);
-            if (!paid) {
-                binding.btnPaid.setText("Оплачено");
-                order.setPaySum(calcToPay(getOrderCardBundle()));
-                binding.etPrePay.setEnabled(false);
-            } else {
-                binding.btnPaid.setText("Оплатить");
-                order.setPaySum(0d);
-                binding.etPrePay.setEnabled(true);
-            }
-            bindSums();
+            double remaining = calcToPay(getOrderCardBundle());
+            if (remaining <= 0) return;
+            MoneyPicker.builder(requireContext())
+                    .setTitle(getString(R.string.payment_amount))
+                    .setInitialValue(remaining)
+                    .setMinValue(0.01)
+                    .setMaxValue(remaining)
+                    .positiveButton(amount -> {
+                        order.setPaySum(Optional.ofNullable(order.getPaySum()).orElse(0d) + amount);
+                        bindSums();
+                    }).build().show();
         });
+
+        binding.contactCard.setVisibility(order.getId() == null ? View.GONE : View.VISIBLE);
+        binding.btnShare.setOnClickListener(v -> showContactPicker(order));
+        updateNotification(order);
+        binding.btnNotify.setOnClickListener(v -> new MaterialAlertDialogBuilder(requireContext())
+                .setMessage(R.string.confirm_notification)
+                .setNegativeButton(R.string.cancel_label, null)
+                .setPositiveButton(R.string.order_notify_action, (dialog, which) -> notifyClient(order))
+                .show());
 
         binding.etIssueDate.setOnClickListener(v -> {
             Calendar calendar = Calendar.getInstance();
@@ -123,6 +137,7 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
             @Override
             public void afterTextChanged(Editable s) {
                 getOrderCardBundle().getOrder().setPhone(binding.phoneNumber.getRawText());
+                updateNotification(order);
                 binding.phoneLayout.setError(null);
             }
 
@@ -170,6 +185,7 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
             getOrderCardBundle().getOrder().setNeedDelivery(isChecked);
             viewModel.notifyDeliveryChanged();
             binding.deliveryCard.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            binding.addressLayout.setVisibility(isChecked ? View.VISIBLE : View.GONE);
             if (isChecked) checkDeliveryStatus();
         });
 
@@ -177,22 +193,26 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
             if (currentDelivery != null) {
                 Bundle bundle = new Bundle();
                 bundle.putString("delivery", GsonHelper.serialize(currentDelivery));
-                Navigation.getNavigation().forward(DeliveryCardFragment.IDENTITY, bundle);
+                ((OrderFragment) requireParentFragment()).openSelector(DeliveryCardFragment.IDENTITY, bundle);
             } else {
                 Bundle bundle = new Bundle();
                 bundle.putString("orderCardBundle", GsonHelper.serialize(getOrderCardBundle()));
-                Navigation.getNavigation().forward(DeliverySelectorFragment.IDENTITY, bundle);
+                if (order.getId() == null || order.getOrderStatus() != OrderStatus.DONE
+                        || ((OrderFragment) requireParentFragment()).hasChanges()) {
+                    Toast.makeText(requireContext(), "Сначала сохраните выполненный заказ",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                ((OrderFragment) requireParentFragment()).openSelector(DeliverySelectorFragment.IDENTITY, bundle);
             }
         });
 
         binding.etPrePay.addTextChangedListener(new TextWatcher() {
             @Override
             public void afterTextChanged(Editable s) {
-                double prePay = s.toString().isEmpty() ? 0 : Double.parseDouble(s.toString());
-                double totalSum = calcTotalSum(getOrderCardBundle());
-                double toPay = totalSum - prePay;
-                binding.tvToPay.setText(String.format(Locale.getDefault(), "%.0f ₽", toPay));
-                order.setPrePaymentSum(prePay);
+                Double prepay = MoneyUtils.stringToDouble(s.toString());
+                if (s.length() > 0 && (prepay == null || prepay < 0)) return;
+                order.setPrePaymentSum(prepay == null ? 0d : prepay);
                 bindSums();
             }
 
@@ -209,6 +229,41 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
         if (order.isNeedDelivery()) checkDeliveryStatus();
     }
 
+    private void showContactPicker(Order order) {
+        String phone = order.getPhone();
+        if (phone == null || phone.trim().isEmpty()) return;
+        String number = phone.matches("[0-9]{10}") ? "+7" + phone : phone;
+        LinkChannelPicker.builder(requireContext()).setTitle(getString(R.string.order_contact))
+                .setAction((dialog, channel) -> {
+                    switch (channel) {
+                        case PHONE -> CallPhoneService.getInstance().call(requireContext(), number);
+                        case SMS -> SendSmsService.getInstance().sendSms(requireContext(), number, "");
+                        case WHATSAPP -> SendWhatsappService.getInstance().send(requireContext(), number, "");
+                    }
+                    dialog.dismiss();
+                }).build().show();
+    }
+
+    private void updateNotification(Order order) {
+        binding.btnShare.setEnabled(order.getPhone() != null && !order.getPhone().trim().isEmpty());
+        binding.btnNotify.setEnabled(order.getId() != null && !order.isClientNotificated());
+        binding.btnNotify.setText(order.isClientNotificated() ? R.string.order_notified : R.string.order_notify_action);
+    }
+
+    private void notifyClient(Order order) {
+        var ordersApi = NetworkService.getInstance().getOrdersApi();
+        new NetworkExecutorHelper<>(requireActivity(), ordersApi.setClientIsNotificated(order.getId())).invoke(response -> {
+            if (binding == null) return;
+            order.setClientNotificated(true);
+            updateNotification(order);
+            new NetworkExecutorHelper<>(requireActivity(), ordersApi.getOrder(order.getId())).invoke(updated -> {
+                if (binding != null && updated.body() != null && updated.body().getData() != null) {
+                    order.setVersion(updated.body().getData().getVersion());
+                }
+            });
+        });
+    }
+
     private void checkDeliveryStatus() {
         Order order = getOrderCardBundle().getOrder();
         if (order.getId() == null) return;
@@ -216,7 +271,7 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
         new NetworkExecutorHelper<>(requireActivity(),
                 NetworkService.getInstance().getDeliveryApi().getDeliveryByOrderId(order.getId()))
                 .invoke(response -> {
-                    if (response.isSuccessful() && response.body() != null) {
+                    if (binding != null && response.body() != null) {
                         currentDelivery = response.body().getData();
                         updateDeliveryCardUI();
                     }
@@ -227,9 +282,9 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
         if (currentDelivery != null) {
             String info = String.format("Привязан к доставке #%d\nДата: %s\nВремя: %s - %s\nИсполнитель: %s",
                     currentDelivery.getId(),
-                    dateTimeFormatter.format(currentDelivery.getDeliveryDate()),
-                    timeFormatter.format(currentDelivery.getStart()),
-                    timeFormatter.format(currentDelivery.getEnd()),
+                    Optional.ofNullable(currentDelivery.getDeliveryDate()).map(dateTimeFormatter::format).orElse("—"),
+                    Optional.ofNullable(currentDelivery.getStart()).map(timeFormatter::format).orElse("—"),
+                    Optional.ofNullable(currentDelivery.getEnd()).map(timeFormatter::format).orElse("—"),
                     currentDelivery.getExecutor() != null ? currentDelivery.getExecutor().getFullName() : "Не назначен");
             binding.tvDeliveryInfo.setText(info);
             binding.tvDeliveryInfo.setTextColor(ContextCompat.getColor(requireContext(), R.color.black));
@@ -259,19 +314,16 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
     }
 
     private void bindSums() {
-        binding.tvTotal.setText(MoneyUtils.moneyWithCurrencyToString(calcTotalSum(getOrderCardBundle())));
-        Double calcToPay = calcToPay(getOrderCardBundle());
-        binding.tvToPay.setText(MoneyUtils.moneyWithCurrencyToString(calcToPay));
-        if (calcToPay.equals(0d)) {
-            binding.tvToPay.setTextColor(ContextCompat.getColor(requireContext(), R.color.green));
-        }
-        if (calcToPay > 0d) {
-            binding.btnPaid.setSelected(false);
-            binding.btnPaid.setText("Оплатить");
-        } else {
-            binding.btnPaid.setSelected(true);
-            binding.btnPaid.setText("Оплачено");
-        }
+        var orderCard = getOrderCardBundle();
+        Order order = orderCard.getOrder();
+        binding.tvTotal.setText(MoneyUtils.moneyWithCurrencyToString(calcTotalSum(orderCard)));
+        binding.tvReceived.setText(MoneyUtils.moneyWithCurrencyToString(
+                Optional.ofNullable(order.getPrePaymentSum()).orElse(0d) + Optional.ofNullable(order.getPaySum()).orElse(0d)));
+        double remaining = Math.max(0d, calcToPay(orderCard));
+        binding.tvToPay.setText(MoneyUtils.moneyWithCurrencyToString(remaining));
+        binding.tvToPay.setTextColor(ContextCompat.getColor(requireContext(), remaining == 0d ? R.color.green : R.color.marsh_ink));
+        binding.btnPaid.setText(remaining > 0d ? R.string.order_pay_remaining : R.string.order_paid);
+        binding.btnPaid.setEnabled(order.getOrderStatus().isEditable() && remaining > 0d);
     }
 
     public static Double calcTotalSum(OrderCardBundle orderCardBundle) {
@@ -281,8 +333,8 @@ public class OrderInfoFragment extends Fragment implements IdentityFragment {
     }
 
     public static Double calcToPay(OrderCardBundle orderCardBundle) {
-        return calcTotalSum(orderCardBundle) - (Optional.ofNullable(orderCardBundle.getOrder().getPrePaymentSum()).orElse(0d)
-                + Optional.ofNullable(orderCardBundle.getOrder().getPaySum()).orElse(0d));
+        return MoneyUtils.remaining(calcTotalSum(orderCardBundle), orderCardBundle.getOrder().getPrePaymentSum(),
+                orderCardBundle.getOrder().getPaySum());
     }
 
     @Override

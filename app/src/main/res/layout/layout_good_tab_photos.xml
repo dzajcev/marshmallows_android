@@ -9,7 +9,7 @@
     <!-- Кнопка добавления фото (опционально, но логично здесь быть) -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnAddPhoto"
-        style="@style/Widget.Material3.Button.TonalButton"
+        style="@style/Widget.Marshmallow.Button.Secondary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Загрузить фото"

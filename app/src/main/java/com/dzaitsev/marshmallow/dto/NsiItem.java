@@ -11,6 +11,8 @@ public abstract class NsiItem implements Serializable {
 
     private boolean active = true;
 
+    private Long version;
+
     private String name;
 
 }

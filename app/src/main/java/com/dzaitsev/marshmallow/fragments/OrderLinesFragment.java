@@ -18,9 +18,11 @@ import com.dzaitsev.marshmallow.databinding.FragmentOrderLinesBinding;
 import com.dzaitsev.marshmallow.dto.OrderLine;
 import com.dzaitsev.marshmallow.dto.bundles.OrderCardBundle;
 import com.dzaitsev.marshmallow.utils.GsonHelper;
-import com.dzaitsev.marshmallow.utils.navigation.Navigation;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
 
 public class OrderLinesFragment extends Fragment implements IdentityFragment {
     public static final String IDENTITY = "orderCardLinesFragment";
@@ -60,19 +62,11 @@ public class OrderLinesFragment extends Fragment implements IdentityFragment {
         orderLinesList.setLayoutManager(new LinearLayoutManager(getView().getContext()));
         orderLinesList.setAdapter(mAdapter);
 
-        getOrderInfoBundle().getOrderLines().sort(Comparator.comparing(OrderLine::getNum));
+        getOrderInfoBundle().getOrderLines().sort(Comparator.comparing(OrderLine::getNum, Comparator.nullsLast(Comparator.naturalOrder())));
         mAdapter.setItems(getOrderInfoBundle().getOrderLines());
         mAdapter.setChangeSumListener(() -> viewModel.notifySumsChanged());
-        viewModel.getOrderLiveData().observe(getViewLifecycleOwner(), order -> {
-            if (order == null) return;
-            binding.btnAddPosition.post(() -> {
-                if (order.getOrderStatus().isEditable()) {
-                    binding.btnAddPosition.show();
-                } else {
-                    binding.btnAddPosition.hide();
-                }
-            });
-        });
+        binding.btnAddPosition.setVisibility(getOrderInfoBundle().getOrder().getOrderStatus().isEditable()
+                ? View.VISIBLE : View.GONE);
 
         if (getOrderInfoBundle().getOrder().getOrderStatus().isEditable()) {
             mAdapter.setDoneListener((orderLine, v) -> {
@@ -85,8 +79,8 @@ public class OrderLinesFragment extends Fragment implements IdentityFragment {
                         mAdapter.getOriginalItems().get(i).setNum(mAdapter.getOriginalItems().get(i).getNum() - 1);
                     }
                 }
-                orderLinesList.setAdapter(mAdapter);
-                mAdapter.setItems(mAdapter.getOriginalItems());
+                viewModel.notifySumsChanged();
+                viewModel.notifyDoneChanged();
             });
             mAdapter.setSelectGoodListener(orderLine -> {
                 Bundle bundle = new Bundle();
@@ -94,21 +88,24 @@ public class OrderLinesFragment extends Fragment implements IdentityFragment {
                 bundle.putString("orderCardBundle", GsonHelper.serialize(getOrderInfoBundle()));
                 bundle.putInt("orderline", orderLine.getNum());
                 bundle.putString("source", "orderCard");
-                Navigation.getNavigation().forward(GoodsFragment.IDENTITY, bundle);
+                ((OrderFragment) requireParentFragment()).openSelector(GoodsFragment.IDENTITY, bundle);
             });
             binding.btnAddPosition.setOnClickListener(v -> {
                 OrderLine orderLine = new OrderLine();
                 orderLine.setNum(mAdapter.getOriginalItems().stream()
-                        .max(Comparator.comparing(OrderLine::getNum))
-                        .map(OrderLine::getNum).map(m -> m + 1).orElse(1));
-                mAdapter.addItem(orderLine);
+                        .map(OrderLine::getNum)
+                        .filter(Objects::nonNull)
+                        .max(Integer::compareTo).map(num -> num + 1).orElse(1));
                 Bundle bundle = new Bundle();
-                getOrderInfoBundle().getOrderLines().add(orderLine);
-                bundle.putString("orderCardBundle", GsonHelper.serialize(getOrderInfoBundle()));
+                OrderCardBundle current = getOrderInfoBundle();
+                List<OrderLine> lines = new ArrayList<>(current.getOrderLines());
+                lines.add(orderLine);
+                OrderCardBundle selection = new OrderCardBundle(current.getOrder(), lines, 1);
+                bundle.putString("orderCardBundle", GsonHelper.serialize(selection));
                 bundle.putInt("orderline", orderLine.getNum());
                 bundle.putString("source", "orderCard");
 
-                Navigation.getNavigation().forward(GoodsFragment.IDENTITY, bundle);
+                ((OrderFragment) requireParentFragment()).openSelector(GoodsFragment.IDENTITY, bundle);
             });
         }
     }
@@ -118,6 +115,14 @@ public class OrderLinesFragment extends Fragment implements IdentityFragment {
                              Bundle savedInstanceState) {
         binding = FragmentOrderLinesBinding.inflate(inflater, container, false);
         return binding.getRoot();
+    }
+
+    @Override
+    public void onDestroyView() {
+        binding.orderLines.setAdapter(null);
+        mAdapter = null;
+        binding = null;
+        super.onDestroyView();
     }
 
     @Override

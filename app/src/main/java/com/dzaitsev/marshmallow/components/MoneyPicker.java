@@ -9,14 +9,12 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.Toast;
 
 import androidx.core.content.ContextCompat;
 
 import com.dzaitsev.marshmallow.R;
 import com.dzaitsev.marshmallow.utils.MoneyUtils;
 
-import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -24,8 +22,8 @@ public class MoneyPicker extends View {
     private final AlertDialog.Builder builder;
     private final EditText money;
 
-    private Integer minValue;
-    private Integer maxValue;
+    private Number minValue;
+    private Number maxValue;
 
     private DialogInterface.OnShowListener onShowListener;
     private View.OnClickListener positiveButton;
@@ -74,42 +72,36 @@ public class MoneyPicker extends View {
             return this;
         }
 
-        public Builder setMinValue(Integer minValue) {
+        public Builder setMinValue(Number minValue) {
             MoneyPicker.this.minValue = minValue;
             return this;
         }
 
-        public Builder setMaxValue(Integer maxValue) {
+        public Builder setMaxValue(Number maxValue) {
             MoneyPicker.this.maxValue = maxValue;
             return this;
         }
-
-        public Builder setInitialValue(Double maxValue) {
-            MoneyPicker.this.money.setText(MoneyUtils.moneyToString(maxValue));
+        public Builder setInitialValue(Double value) {
+            MoneyPicker.this.money.setText(MoneyUtils.moneyToString(value));
             return this;
         }
 
         public Builder positiveButton(Consumer<Double> supplier) {
             positiveButton = view -> {
-                Optional.ofNullable(MoneyUtils.stringToDouble(money.getText().toString())).ifPresent(val -> {
-                    boolean badValue = minValue != null && val < minValue;
-                    if (maxValue != null && val > maxValue) {
-                        badValue = true;
-                    }
-                    if (badValue) {
-                        String intervalMessage;
-                        if (minValue != null && maxValue == null) {
-                            intervalMessage = "Значение должно быть больше или равно " + minValue;
-                        } else if (minValue == null) {
-                            intervalMessage = "Значение должно быть меньше или равно " + maxValue;
-                        } else {
-                            intervalMessage = "Значение должно быть меньше или равно " + maxValue + " и больше или равно " + minValue;
-                        }
-                        Toast.makeText(money.getContext(), String.format(intervalMessage, MoneyPicker.this.minValue, MoneyPicker.this.maxValue), Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    supplier.accept(val);
-                });
+                Double value = MoneyUtils.stringToDouble(money.getText().toString());
+                if (value == null) {
+                    money.setError("Укажите сумму");
+                    return;
+                }
+                if (minValue != null && value < minValue.doubleValue()) {
+                    money.setError("Минимальная сумма: " + MoneyUtils.moneyWithCurrencyToString(minValue.doubleValue()));
+                    return;
+                }
+                if (maxValue != null && value > maxValue.doubleValue()) {
+                    money.setError("Максимальная сумма: " + MoneyUtils.moneyWithCurrencyToString(maxValue.doubleValue()));
+                    return;
+                }
+                supplier.accept(value);
                 MoneyPicker.this.alertDialog.dismiss();
             };
 

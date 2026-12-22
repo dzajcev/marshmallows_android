@@ -51,7 +51,7 @@
         <!-- Теперь справа от фото -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutName"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
@@ -73,7 +73,7 @@
         <!-- Уменьшили ширину (теперь не на весь экран) -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutPrice"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -93,7 +93,7 @@
         <!-- Поле: Описание -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutDesc"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"

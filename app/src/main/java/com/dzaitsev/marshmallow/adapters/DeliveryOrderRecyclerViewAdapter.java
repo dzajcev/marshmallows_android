@@ -24,6 +24,7 @@ import com.dzaitsev.marshmallow.service.SendWhatsappService;
 import com.dzaitsev.marshmallow.utils.MoneyUtils;
 import com.google.android.material.button.MaterialButton;
 
+import java.util.Objects;
 import java.util.Optional;
 
 import lombok.Setter;
@@ -38,15 +39,7 @@ public class DeliveryOrderRecyclerViewAdapter extends AbstractRecyclerViewAdapte
     }
 
     public interface SaveOrderListener {
-        void save(Order item);
-    }
-
-    @Override
-    public void onBindViewHolder(@NonNull RecycleViewHolder holder, int position) {
-        super.onBindViewHolder(holder, position);
-        if (getShowItems().get(position).getOrderStatus() == OrderStatus.SHIPPED) {
-            holder.changeBackgroundTintColor(ContextCompat.getColor(holder.getView().getContext(), R.color.light_green));
-        }
+        void save(Order original, Order updated);
     }
 
     public class RecycleViewHolder extends AbstractRecyclerViewHolder<Order> {
@@ -58,6 +51,7 @@ public class DeliveryOrderRecyclerViewAdapter extends AbstractRecyclerViewAdapte
         private final TextView deliveryOrderToPay;
         private final ImageButton deliveryOrderItemDelete;
         private final MaterialButton deliveryOrderShipped;
+        private final MaterialButton deliveryOrderConnect;
 
 
         @SuppressLint("ResourceAsColor")
@@ -71,7 +65,7 @@ public class DeliveryOrderRecyclerViewAdapter extends AbstractRecyclerViewAdapte
             deliveryOrderToPay = itemView.findViewById(R.id.deliveryOrderToPay);
             deliveryOrderItemDelete = itemView.findViewById(R.id.deliveryOrderItemDelete);
             MaterialButton deliveryOrderListGoods = itemView.findViewById(R.id.deliveryOrderListGoods);
-            MaterialButton deliveryOrderConnect = itemView.findViewById(R.id.deliveryOrderConnect);
+            deliveryOrderConnect = itemView.findViewById(R.id.deliveryOrderConnect);
             deliveryOrderShipped = itemView.findViewById(R.id.deliveryOrderShipped);
             deliveryOrderListGoods.setOnClickListener(v -> OrderSimpleDialog.builder(getView().getContext())
                     .setTitle("Содержимое заказа")
@@ -94,21 +88,20 @@ public class DeliveryOrderRecyclerViewAdapter extends AbstractRecyclerViewAdapte
                     }).build()
                     .show());
             deliveryOrderShipped.setOnClickListener(v -> {
-                if (getItem().getOrderStatus() == OrderStatus.IN_DELIVERY) {
-                    if (calcToPay(getItem()) > 0) {
+                Order order = getItem();
+                if (saveOrderListener != null && order.getOrderStatus() == OrderStatus.IN_DELIVERY) {
+                    double remaining = calcToPay(order);
+                    if (remaining > 0) {
                         AlertDialogComponent.showDialog(getView().getContext(), "Оплата", "Деньги получены?",
                                 new AlertDialogComponent.Action() {
                                     @Override
                                     public void doIn() {
                                         MoneyPicker.builder(getView().getContext())
                                                 .setTitle("Укажите сумму")
-                                                .setInitialValue(calcToPay(getItem()))
-                                                .setMinValue(1)
-                                                .setMaxValue(calcToPay(getItem()).intValue())
-                                                .positiveButton(value -> {
-                                                    getItem().setPaySum(value);
-                                                    markDeliveryOrder();
-                                                })
+                                                .setInitialValue(remaining)
+                                                .setMinValue(0.01)
+                                                .setMaxValue(remaining)
+                                                .positiveButton(value -> markDeliveryOrder(order, value))
                                                 .build()
                                                 .show();
                                     }
@@ -120,7 +113,7 @@ public class DeliveryOrderRecyclerViewAdapter extends AbstractRecyclerViewAdapte
                                 }, new AlertDialogComponent.Action() {
                                     @Override
                                     public void doIn() {
-                                        markDeliveryOrder();
+                                        markDeliveryOrder(order, 0d);
                                     }
 
                                     @Override
@@ -129,29 +122,28 @@ public class DeliveryOrderRecyclerViewAdapter extends AbstractRecyclerViewAdapte
                                     }
                                 });
                     } else {
-                        markDeliveryOrder();
+                        markDeliveryOrder(order, 0d);
                     }
                 }
             });
         }
 
-        private void markDeliveryOrder() {
-            getItem().setOrderStatus(OrderStatus.SHIPPED);
-            setShipped(OrderStatus.SHIPPED);
-            saveOrderListener.save(getItem());
-            deliveryOrderShipped.setEnabled(false);
-            itemView.setAlpha(0.5f);
-            deliveryOrderClientName.setPaintFlags(
-                    deliveryOrderClientName.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+        private void markDeliveryOrder(Order order, double payment) {
+            Order updated = order.clone();
+            updated.setPaySum(Optional.ofNullable(order.getPaySum()).orElse(0d) + payment);
+            updated.setOrderStatus(OrderStatus.SHIPPED);
+            saveOrderListener.save(order, updated);
         }
 
         @Override
         public void bind(Order item) {
             super.bind(item);
             deliveryOrderId.setText(String.format("#%s", getItem().getId()));
-            deliveryOrderClientName.setText(getItem().getClient().getName());
+            deliveryOrderClientName.setText(item.getClient() == null ? "" : item.getClient().getName());
             deliveryOrderAddress.setText(getItem().getDeliveryAddress());
-            deliveryOrderPhone.setText(getItem().getPhone().replaceFirst("(\\d{3})(\\d{3})(\\d{2})(\\d+)", "+7($1)-$2-$3-$4"));
+            String phone = Objects.toString(item.getPhone(), "");
+            deliveryOrderConnect.setEnabled(!phone.trim().isEmpty());
+            deliveryOrderPhone.setText(phone.replaceFirst("(\\d{3})(\\d{3})(\\d{2})(\\d+)", "+7($1)-$2-$3-$4"));
             deliveryOrderSum.setText(MoneyUtils.moneyWithCurrencyToString(calcTotalSum(getItem())));
             deliveryOrderToPay.setText(MoneyUtils.moneyWithCurrencyToString(calcToPay(getItem())));
             deliveryOrderItemDelete.setOnClickListener(v -> {
@@ -159,27 +151,21 @@ public class DeliveryOrderRecyclerViewAdapter extends AbstractRecyclerViewAdapte
                     deleteItemListener.deleteItem(getItem());
                 }
             });
-            if (getItem().getOrderStatus() == OrderStatus.SHIPPED || getItem().getOrderStatus() != OrderStatus.DONE) {
-                deliveryOrderShipped.setVisibility(View.GONE);
-                markDeliveryOrder();
-            }
-            if (getItem().getOrderStatus() == OrderStatus.SHIPPED || deleteItemListener == null) {
-                deliveryOrderItemDelete.setVisibility(View.GONE);
-            } else {
-                deliveryOrderItemDelete.setVisibility(View.VISIBLE);
-            }
-        }
-
-        @SuppressLint("ResourceAsColor")
-        public void setShipped(OrderStatus status) {
-            if (status == OrderStatus.SHIPPED) {
-                deliveryOrderItemDelete.setVisibility(View.GONE);
+            boolean shipped = item.getOrderStatus() == OrderStatus.SHIPPED;
+            boolean canShip = item.getOrderStatus() == OrderStatus.IN_DELIVERY && saveOrderListener != null;
+            deliveryOrderShipped.setVisibility(canShip ? View.VISIBLE : View.GONE);
+            deliveryOrderItemDelete.setVisibility(!shipped && deleteItemListener != null ? View.VISIBLE : View.GONE);
+            itemView.setAlpha(shipped ? 0.5f : 1f);
+            int flags = deliveryOrderClientName.getPaintFlags();
+            deliveryOrderClientName.setPaintFlags(shipped ? flags | Paint.STRIKE_THRU_TEXT_FLAG
+                    : flags & ~Paint.STRIKE_THRU_TEXT_FLAG);
+            if (shipped) {
                 changeBackgroundTintColor(ContextCompat.getColor(getView().getContext(), R.color.light_green));
             } else {
-                deliveryOrderItemDelete.setVisibility(View.VISIBLE);
                 changeBackgroundTintColor();
             }
         }
+
     }
 
     private Double calcTotalSum(Order order) {
@@ -190,8 +176,7 @@ public class DeliveryOrderRecyclerViewAdapter extends AbstractRecyclerViewAdapte
     }
 
     private Double calcToPay(Order order) {
-        return calcTotalSum(order) - (Optional.ofNullable(order.getPrePaymentSum()).orElse(0d)
-                + Optional.ofNullable(order.getPaySum()).orElse(0d));
+        return MoneyUtils.remaining(calcTotalSum(order), order.getPrePaymentSum(), order.getPaySum());
     }
 
     @NonNull

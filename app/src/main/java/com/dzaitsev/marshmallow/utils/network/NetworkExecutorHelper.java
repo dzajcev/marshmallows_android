@@ -111,11 +111,21 @@ public class NetworkExecutorHelper<T> {
     }
 
     public void invoke(Consumer<Response<T>> consumer) {
-        activity.runOnUiThread(screenCover::show);
-        new NetworkExecutor<>(call)
+        activity.runOnUiThread(() -> {
+            if (!activity.isFinishing() && !activity.isDestroyed()) screenCover.show();
+        });
+        execute(call, consumer, true);
+    }
+
+    private void execute(Call<T> request, Consumer<Response<T>> consumer, boolean canRefreshToken) {
+        new NetworkExecutor<>(request)
                 .setOnResponseListener(new NetworkExecutor.OnResponseListener<T>() {
                     @Override
                     public void onResponse(@NonNull Response<T> response) {
+                        if (activity.isFinishing() || activity.isDestroyed()) {
+                            screenCover.dismiss();
+                            return;
+                        }
                         if (!response.isSuccessful()) {
                             handleHttpError(response);
                             return;
@@ -133,10 +143,8 @@ public class NetworkExecutorHelper<T> {
                         }
 
                         activity.runOnUiThread(() -> {
-                            if (consumer != null) {
-                                consumer.accept(response);
-                            }
                             screenCover.dismiss();
+                            if (consumer != null) consumer.accept(response);
                         });
                     }
 
@@ -147,51 +155,69 @@ public class NetworkExecutorHelper<T> {
                                         try {
                                             return m.string();
                                         } catch (IOException e) {
-                                            throw new RuntimeException(e);
+                                            throw new IllegalStateException(e);
                                         }
                                     })
                                     .map(m -> GsonExt.getGson().fromJson(m, ResultResponse.class))
                                     .orElse(new ResultResponse<>(null, false, "Неожиданная ошибка", "AUTH000"));
 
-                            if ("AUTH006".equals(resultResponse.getErrorCode())) {
-                                refreshToken(this);
-                                return;
-                            }
-                            if (onErrorListener != null) {
-                                onErrorListener.onError(resultResponse.getErrorCode(), resultResponse.getErrorMessage());
-                            }
-                            if ((response.code() == 403 || response.code() == 401) && globalErrorListener != null) {
-                                globalErrorListener.onError(resultResponse.getErrorCode(), resultResponse.getErrorMessage());
-                            }
+                            if ("AUTH006".equals(resultResponse.getErrorCode()) && canRefreshToken
+                                    && refreshToken(consumer)) return;
+
                             activity.runOnUiThread(() -> {
-                                String msg = resultResponse.getErrorMessage();
-                                Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show();
-                                if (onErrorListener != null)
-                                    onErrorListener.onError(resultResponse.getErrorCode(), resultResponse.getErrorMessage());
                                 screenCover.dismiss();
+                                String code = Optional.ofNullable(resultResponse.getErrorCode()).orElse("AUTH000");
+                                String message = resultResponse.getErrorMessage();
+                                if (onErrorListener != null) onErrorListener.onError(code, message);
+                                if ((response.code() == 403 || response.code() == 401) && globalErrorListener != null
+                                        && (onErrorListener == null || "AUTH006".equals(code))) {
+                                    globalErrorListener.onError(code, message);
+                                } else {
+                                    Toast.makeText(activity, message, Toast.LENGTH_SHORT).show();
+                                }
                             });
-                        } catch (Exception e) {
-                            activity.runOnUiThread(screenCover::dismiss);
+                        } catch (com.google.gson.JsonParseException | IllegalStateException e) {
+                            showFailure("Ошибка сервера (" + response.code() + ")");
                         }
                     }
                 })
-                .setOnFailListener(throwable -> activity.runOnUiThread(() -> {
-                    screenCover.dismiss();
-                    Toast.makeText(activity, "Ошибка сети: " + throwable.getMessage(), Toast.LENGTH_SHORT).show();
-                }))
+                .setOnFailListener(throwable -> showFailure("Ошибка сети: " + throwable.getMessage()))
                 .invoke();
     }
 
-    private void refreshToken(NetworkExecutor.OnResponseListener<T> onResponseListener) {
-        AuthorizationHelper.getInstance().getSignInRequest().ifPresent(signInRequest
-                -> new NetworkExecutor<>(NetworkService.getInstance().getAuthorizationApi().signIn(signInRequest))
-                .setOnResponseListener(response -> {
-                    if (response.body() != null) {
-                        NetworkService.getInstance().refreshToken(response.body().getToken());
-                        new NetworkExecutor<>(call.clone())
-                                .setOnResponseListener(onResponseListener)
-                                .invoke();
+    private boolean refreshToken(Consumer<Response<T>> consumer) {
+        SignInRequest signIn = AuthorizationHelper.getInstance().getSignInRequest().orElse(null);
+        if (signIn == null) return false;
+
+        new NetworkExecutor<>(NetworkService.getInstance().getAuthorizationApi().signIn(signIn))
+                .setOnResponseListener(response -> activity.runOnUiThread(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()) {
+                        screenCover.dismiss();
+                        return;
                     }
-                }).invoke());
+                    String token = Optional.ofNullable(response.body()).map(JwtAuthenticationResponse::getToken)
+                            .filter(value -> !value.trim().isEmpty()).orElse(null);
+                    if (response.isSuccessful() && token != null) {
+                        NetworkService.getInstance().refreshToken(token);
+                        execute(call.clone(), consumer, false);
+                    } else if ((response.code() == 401 || response.code() == 403) && globalErrorListener != null) {
+                        screenCover.dismiss();
+                        globalErrorListener.onError("AUTH006", "Войдите снова");
+                    } else {
+                        showFailure("Не удалось обновить сессию");
+                    }
+                }))
+                .setOnFailListener(throwable -> showFailure("Ошибка сети: " + throwable.getMessage()))
+                .invoke();
+        return true;
+    }
+
+    private void showFailure(String message) {
+        activity.runOnUiThread(() -> {
+            screenCover.dismiss();
+            if (!activity.isFinishing() && !activity.isDestroyed()) {
+                Toast.makeText(activity, message, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 }

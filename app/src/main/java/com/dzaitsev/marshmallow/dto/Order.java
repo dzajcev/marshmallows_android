@@ -30,6 +30,8 @@ public class Order implements Serializable, Cloneable {
 
     private Integer id;
 
+    private Long version;
+
     private LocalDateTime createDate;
 
     private LocalDate deadline;
@@ -65,8 +67,8 @@ public class Order implements Serializable, Cloneable {
         return Objects.equals(deadline, order.deadline) && Objects.equals(comment, order.comment)
                 && Objects.equals(deliveryAddress, order.deliveryAddress) && Objects.equals(phone, order.phone)
                 && Objects.equals(needDelivery, order.needDelivery) && Objects.equals(client, order.client)
-                && getOrderLines().stream().sorted(Comparator.comparing(OrderLine::getId)).collect(Collectors.toList())
-                .equals(order.getOrderLines().stream().sorted(Comparator.comparing(OrderLine::getId)).collect(Collectors.toList()))
+                && getOrderLines().stream().sorted(Comparator.comparing(OrderLine::getNum, Comparator.nullsLast(Comparator.naturalOrder()))).collect(Collectors.toList())
+                .equals(order.getOrderLines().stream().sorted(Comparator.comparing(OrderLine::getNum, Comparator.nullsLast(Comparator.naturalOrder()))).collect(Collectors.toList()))
                 && Objects.equals(prePaymentSum, order.prePaymentSum)
                 && Objects.equals(paySum, order.paySum)
                 && Objects.equals(orderStatus, order.orderStatus) && Objects.equals(completeDate, order.completeDate);

@@ -6,14 +6,14 @@
         android:icon="@drawable/orders_32"/>
     <item
         android:id="@+id/deliveryMenu"
-        android:title="Доставка"
+        android:title="@string/deliveries_label"
         android:icon="@drawable/delivery_32"/>
     <item
-        android:id="@+id/goodsMenu"
-        android:title="Зефирки"
-        android:icon="@drawable/marshmallow_32"/>
-    <item
         android:id="@+id/clientsMenu"
-        android:title="Клиенты"
+        android:title="@string/clients_list_label"
         android:icon="@drawable/clients_32"/>
+    <item
+        android:id="@+id/goodsMenu"
+        android:title="@string/goods_label"
+        android:icon="@drawable/marshmallow_32"/>
 </menu>

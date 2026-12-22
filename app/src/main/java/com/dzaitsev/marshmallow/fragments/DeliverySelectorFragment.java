@@ -16,6 +16,7 @@ import com.dzaitsev.marshmallow.databinding.FragmentDeliverySelectorBinding;
 import com.dzaitsev.marshmallow.dto.Delivery;
 import com.dzaitsev.marshmallow.dto.DeliveryStatus;
 import com.dzaitsev.marshmallow.dto.Order;
+import com.dzaitsev.marshmallow.dto.OrderStatus;
 import com.dzaitsev.marshmallow.dto.bundles.OrderCardBundle;
 import com.dzaitsev.marshmallow.service.NetworkService;
 import com.dzaitsev.marshmallow.utils.GsonHelper;
@@ -75,18 +76,31 @@ public class DeliverySelectorFragment extends Fragment implements IdentityFragme
             return;
         }
 
-        order.setNeedDelivery(true);
-        delivery.getOrders().add(order);
+        if (order.getId() == null || order.getOrderStatus() != OrderStatus.DONE) return;
+        Delivery updatedDelivery = delivery.clone();
+        Order updatedOrder = order.clone();
+        updatedOrder.setNeedDelivery(true);
+        updatedDelivery.getOrders().add(updatedOrder);
 
-        new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance().getDeliveryApi().saveDelivery(delivery))
+        new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance().getDeliveryApi().saveDelivery(updatedDelivery))
                 .invoke(response -> {
-                    if (response.isSuccessful()) {
+                    if (binding != null) {
                         Toast.makeText(requireContext(), "Заказ добавлен в доставку", Toast.LENGTH_SHORT).show();
-                        
-                        Bundle bundle = new Bundle();
-                        bundle.putString("orderCardBundle", GsonHelper.serialize(orderCardBundle));
-                        Navigation.getNavigation().back(bundle);
+                        loadUpdatedOrder(order.getId());
                     }
+                });
+    }
+
+    private void loadUpdatedOrder(Integer orderId) {
+        new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance().getOrdersApi().getOrder(orderId))
+                .invoke(response -> {
+                    if (binding == null || response.body() == null || response.body().getData() == null) return;
+                    Order updated = response.body().getData();
+                    Bundle bundle = new Bundle();
+                    bundle.putString("orderBaseline", GsonHelper.serialize(updated));
+                    bundle.putString("orderCardBundle", GsonHelper.serialize(
+                            new OrderCardBundle(updated, updated.getOrderLines(), 0)));
+                    Navigation.getNavigation().back(bundle);
                 });
     }
 

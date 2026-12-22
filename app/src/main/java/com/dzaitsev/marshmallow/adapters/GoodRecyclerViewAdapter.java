@@ -9,7 +9,6 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 
 import com.bumptech.glide.Glide;
 import com.dzaitsev.marshmallow.R;
@@ -26,17 +25,10 @@ public class GoodRecyclerViewAdapter extends AbstractRecyclerViewAdapter<Good, A
         return new RecycleViewHolder(inflate);
     }
 
-    @Override
-    public void onBindViewHolder(@NonNull AbstractRecyclerViewHolder<Good> holder, int position) {
-        super.onBindViewHolder(holder, position);
-        if (!getShowItems().get(position).isActive()) {
-            holder.changeBackgroundTintColor(ContextCompat.getColor(holder.getView().getContext(), R.color.grey));
-        }
-    }
-
     public static class RecycleViewHolder extends AbstractRecyclerViewHolder<Good> {
         private final TextView name;
         private final TextView price;
+        private final TextView description;
         private final ImageView image;
 
         private final Context context;
@@ -47,6 +39,7 @@ public class GoodRecyclerViewAdapter extends AbstractRecyclerViewAdapter<Good, A
             context = itemView.getContext();
             name = itemView.findViewById(R.id.goodListName);
             price = itemView.findViewById(R.id.goodListPrice);
+            description = itemView.findViewById(R.id.goodDescription);
             image = itemView.findViewById(R.id.imageViewItem);
         }
 
@@ -55,6 +48,11 @@ public class GoodRecyclerViewAdapter extends AbstractRecyclerViewAdapter<Good, A
             super.bind(item);
             name.setText(getItem().getName());
             price.setText(MoneyUtils.moneyWithCurrencyToString(getItem().getPrice()));
+            String details = item.getDescription();
+            description.setText(details);
+            description.setVisibility(details == null || details.trim().isEmpty() ? View.GONE : View.VISIBLE);
+            Glide.with(context).clear(image);
+            image.setImageResource(R.drawable.ic_placeholder);
             item.getImages().stream()
                     .filter(Attachment::isPrimary)
                     .findAny()

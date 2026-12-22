@@ -15,6 +15,7 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 
+import com.dzaitsev.marshmallow.R;
 import com.dzaitsev.marshmallow.components.OrderSharedViewModel;
 import com.dzaitsev.marshmallow.databinding.FragmentOrderBinding;
 import com.dzaitsev.marshmallow.dto.Order;
@@ -27,7 +28,9 @@ import com.dzaitsev.marshmallow.utils.navigation.Navigation;
 import com.dzaitsev.marshmallow.utils.network.NetworkExecutorHelper;
 import com.google.android.material.tabs.TabLayoutMediator;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import lombok.Getter;
 
@@ -45,23 +48,14 @@ public class OrderFragment extends Fragment implements IdentityFragment {
 
     @Getter
     private OrderCardBundle orderCardBundle;
-    private boolean isViewCreated = false;
+    private TabLayoutMediator tabMediator;
 
-    Navigation.OnBackListener backListener = fragment -> {
+    private final Navigation.OnBackListener backListener = fragment -> {
         if (OrderFragment.IDENTITY.equals(fragment.identity())) {
-            // Обработка возврата из других экранов (например, селектора доставки)
-            if (fragment.args() != null && fragment.args().containsKey("orderCardBundle")) {
-                OrderCardBundle updatedBundle = GsonHelper.deserialize(fragment.args().getString("orderCardBundle"), OrderCardBundle.class);
-                if (updatedBundle != null) {
-                    this.orderCardBundle = updatedBundle;
-                    viewModel.setOrder(updatedBundle.getOrder()); // Уведомляем InfoFragment об изменениях
-                }
-            }
-
             if (OrderFragment.this.hasChanges()) {
                 AlertDialog.Builder builder = new AlertDialog.Builder(OrderFragment.this.getActivity());
                 builder.setTitle("Запись изменена. Сохранить?");
-                builder.setPositiveButton("Да", (dialog, id) -> OrderFragment.this.save(true));
+                builder.setPositiveButton("Да", (dialog, id) -> OrderFragment.this.save(false));
                 builder.setNeutralButton("Отмена", (dialog, id) -> dialog.cancel());
                 builder.setNegativeButton("Нет", (dialog, id) -> Navigation.getNavigation().back());
                 builder.create().show();
@@ -113,101 +107,144 @@ public class OrderFragment extends Fragment implements IdentityFragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         binding = FragmentOrderBinding.inflate(inflater, container, false);
-
-        orderCardBundle = GsonHelper.deserialize(requireArguments().getString("orderCardBundle"), OrderCardBundle.class);
-        viewModel.setOrder(orderCardBundle.getOrder());
-
-        if (orderCardBundle.getOrder().getId() != null) {
-            new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance().getOrdersApi().getOrder(orderCardBundle.getOrder().getId()))
-                    .invoke(deliveryResponse -> {
-                        if (deliveryResponse.isSuccessful() && deliveryResponse.body() != null) {
-                            incomingOrder = deliveryResponse.body().getData();
-                            orderCardBundle.setOrder(incomingOrder);
-                            viewModel.setOrder(incomingOrder);
-                        }
-                    });
+        Bundle args = requireArguments();
+        orderCardBundle = GsonHelper.deserialize(args.getString("orderCardBundle"), OrderCardBundle.class);
+        incomingOrder = GsonHelper.deserialize(args.getString("orderBaseline"), Order.class);
+        if (incomingOrder == null) {
+            incomingOrder = orderCardBundle.getOrder().clone();
         }
+        viewModel.setOrder(orderCardBundle.getOrder());
         return binding.getRoot();
     }
 
     @Override
     public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        isViewCreated = true;
-        tryUpdateUI();
-    }
-
-    private boolean hasChanges() {
-        orderCardBundle.getOrderLines()
-                .removeIf(orderLine -> orderLine.getGood() == null || orderLine.getCount() == 0);
-
-        if (incomingOrder == null && !orderCardBundle.getOrderLines().isEmpty()) {
-            return true;
+        updateUI();
+        Order order = orderCardBundle.getOrder();
+        if (order.getId() != null && !requireArguments().containsKey("orderBaseline")) {
+            new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance().getOrdersApi().getOrder(order.getId()))
+                    .invoke(response -> {
+                        if (binding == null || response.body() == null || response.body().getData() == null || hasChanges()) return;
+                        Order loadedOrder = response.body().getData();
+                        incomingOrder = loadedOrder.clone();
+                        orderCardBundle.setOrder(loadedOrder);
+                        orderCardBundle.setOrderLines(loadedOrder.getOrderLines());
+                        viewModel.setOrder(loadedOrder);
+                        bindTabs();
+                        updateActions();
+                    });
         }
-        return incomingOrder != null && !incomingOrder.equals(orderCardBundle.getOrder());
     }
 
-    private void save(boolean withNotification) {
-        orderCardBundle.getOrder().setOrderLines(orderCardBundle.getOrderLines());
+    private List<OrderLine> validLines() {
+        return orderCardBundle.getOrderLines().stream()
+                .filter(line -> line.getGood() != null && line.getCount() != null && line.getCount() > 0)
+                .collect(Collectors.toList());
+    }
 
-        if (orderCardBundle.getOrder().getOrderStatus() != OrderStatus.ISSUED) {
-            if (orderCardBundle.getOrder().getOrderLines().stream().allMatch(OrderLine::isDone)) {
-                orderCardBundle.getOrder().setOrderStatus(OrderStatus.DONE);
-            } else {
-                orderCardBundle.getOrder().setOrderStatus(OrderStatus.IN_PROGRESS);
-            }
+    boolean hasChanges() {
+        Order order = orderCardBundle.getOrder().clone();
+        order.setOrderLines(validLines());
+        return !incomingOrder.equals(order);
+    }
+
+    void openSelector(String identity, Bundle selectorArgs) {
+        Bundle draft = new Bundle(requireArguments());
+        draft.putString("orderBaseline", GsonHelper.serialize(incomingOrder));
+        draft.putString("orderCardBundle", GsonHelper.serialize(new OrderCardBundle(
+                orderCardBundle.getOrder(), validLines(), orderCardBundle.getActiveTab())));
+        Navigation.getNavigation().updateCurrentArguments(draft);
+        Navigation.getNavigation().forward(identity, selectorArgs);
+    }
+
+    private boolean canIssue() {
+        Order order = orderCardBundle.getOrder();
+        List<OrderLine> lines = validLines();
+        return order.getOrderStatus().isEditable() && !order.isNeedDelivery()
+                && !lines.isEmpty() && lines.stream().allMatch(OrderLine::isDone);
+    }
+
+    private void save(boolean issue) {
+        Order order = orderCardBundle.getOrder();
+        if (!order.getOrderStatus().isEditable() || (issue && !canIssue())) return;
+
+        List<OrderLine> lines = validLines();
+        if (order.getClient() == null || lines.isEmpty() || order.getDeadline() == null) {
+            Toast.makeText(requireContext(), "Укажите клиента, срок и позиции заказа", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (order.isNeedDelivery() && (order.getDeliveryAddress() == null || order.getDeliveryAddress().trim().isEmpty()
+                || order.getPhone() == null || order.getPhone().length() != 10)) {
+            Toast.makeText(requireContext(), "Укажите адрес и телефон для доставки", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Order updatedOrder = order.clone();
+        updatedOrder.setOrderLines(lines);
+        if (issue) {
+            updatedOrder.setOrderStatus(OrderStatus.ISSUED);
+        } else if (lines.stream().allMatch(OrderLine::isDone)) {
+            updatedOrder.setOrderStatus(OrderStatus.DONE);
+        } else if (lines.stream().anyMatch(OrderLine::isDone) || order.getOrderStatus() != OrderStatus.IN_LINE) {
+            updatedOrder.setOrderStatus(OrderStatus.IN_PROGRESS);
         }
 
         new NetworkExecutorHelper<>(requireActivity(),
-                NetworkService.getInstance().getOrdersApi().saveOrder(orderCardBundle.getOrder())).invoke(response -> {
-            Navigation.getNavigation().back();
+                NetworkService.getInstance().getOrdersApi().saveOrder(updatedOrder)).invoke(response -> {
+            if (binding != null) Navigation.getNavigation().back();
         });
     }
 
-    private void tryUpdateUI() {
-        if (!isAdded() || !isViewCreated || binding == null) return;
-        updateUI();
-    }
-
     private void updateUI() {
-        requireActivity().setTitle("Заказ");
-        binding.saveButton.setOnClickListener(v -> save(true));
+        Integer orderId = orderCardBundle.getOrder().getId();
+        requireActivity().setTitle(orderId == null ? getString(R.string.create_order)
+                : getString(R.string.order_number, orderId));
+        binding.saveButton.setOnClickListener(v -> save(false));
         binding.btnIssue.setOnClickListener(v -> {
             if (OrderInfoFragment.calcToPay(getOrderCardBundle()) > 0) {
                 Toast.makeText(requireContext(), "Невозможно выдать заказ. Не оплачен", Toast.LENGTH_SHORT).show();
             } else {
-                orderCardBundle.getOrder().setOrderStatus(OrderStatus.ISSUED);
-                save(false);
+                save(true);
             }
         });
 
-        binding.btnIssue.setEnabled(getOrderCardBundle().getOrderLines().stream()
-                .allMatch(OrderLine::isDone) && getOrderCardBundle().getOrder().getOrderStatus() == OrderStatus.DONE);
-        binding.saveButton.setEnabled(getOrderCardBundle().getOrder().getOrderStatus().isEditable());
-
-        viewModel.getDoneChanged().observe(getViewLifecycleOwner(), unused -> binding.btnIssue.setEnabled(!getOrderCardBundle().getOrder()
-                .isNeedDelivery() && getOrderCardBundle().getOrderLines().stream()
-                .allMatch(OrderLine::isDone)));
+        updateActions();
+        viewModel.getDoneChanged().observe(getViewLifecycleOwner(), unused -> updateActions());
+        viewModel.getDeliveryChanged().observe(getViewLifecycleOwner(), unused -> updateActions());
 
         Navigation.getNavigation().addOnBackListener(backListener);
+        bindTabs();
+    }
+
+    private void updateActions() {
+        binding.btnIssue.setVisibility(canIssue() ? View.VISIBLE : View.GONE);
+        boolean editable = orderCardBundle.getOrder().getOrderStatus().isEditable();
+        binding.saveButton.setVisibility(editable ? View.VISIBLE : View.GONE);
+    }
+
+    private void bindTabs() {
+        if (tabMediator != null) tabMediator.detach();
         OrderTabsPagerAdapter adapter = new OrderTabsPagerAdapter(this);
         binding.viewPager.setAdapter(adapter);
         binding.viewPager.setCurrentItem(orderCardBundle.getActiveTab(), false);
         binding.viewPager.setOffscreenPageLimit(2);
 
-        new TabLayoutMediator(binding.orderTabLayout, binding.viewPager,
+        tabMediator = new TabLayoutMediator(binding.orderTabLayout, binding.viewPager,
                 (tab, position) -> tab.setText(position == 0 ? "Информация" : "Позиции")
-        ).attach();
+        );
+        tabMediator.attach();
     }
 
     @Override
     public void onDestroyView() {
+        Navigation.getNavigation().removeOnBackListener(backListener);
+        tabMediator.detach();
+        tabMediator = null;
         super.onDestroyView();
         if (binding != null) {
             binding.viewPager.setAdapter(null);
             binding = null;
         }
-        isViewCreated = false;
     }
 
     public static class OrderTabsPagerAdapter extends FragmentStateAdapter {

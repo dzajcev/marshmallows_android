@@ -8,9 +8,9 @@
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="16dp"
     android:layout_marginVertical="8dp"
-    app:cardBackgroundColor="@android:color/white"
+    app:cardBackgroundColor="@color/marsh_surface"
     app:cardCornerRadius="16dp"
-    app:cardElevation="2dp">
+    app:cardElevation="0dp">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
@@ -67,7 +67,7 @@
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="8dp"
-            android:background="#F0F0F0"
+            android:background="@color/card_stroke"
             app:layout_constraintTop_toBottomOf="@+id/deliveryOrderId" />
 
         <!-- === ОСНОВНАЯ ИНФОРМАЦИЯ === -->
@@ -160,7 +160,7 @@
             <!-- Сделаем кнопку более заметной -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/deliveryOrderShipped"
-                style="@style/Widget.Material3.Button.TonalButton"
+                style="@style/Widget.Marshmallow.Button.Secondary"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Вручить"
@@ -173,7 +173,7 @@
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="8dp"
-            android:background="#F0F0F0"
+            android:background="@color/card_stroke"
             app:layout_constraintTop_toBottomOf="@+id/actionsLayout" />
 
         <!-- === ФИНАНСЫ === -->
@@ -184,7 +184,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="Сумма:"
-            android:textColor="@android:color/darker_gray"
+            android:textColor="@color/marsh_muted"
             android:textSize="12sp"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/dividerFooter" />
@@ -205,7 +205,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="К оплате:"
-            android:textColor="@android:color/darker_gray"
+            android:textColor="@color/marsh_muted"
             android:textSize="12sp"
             android:layout_marginEnd="6dp"
             app:layout_constraintBottom_toBottomOf="@+id/deliveryOrderToPay"

@@ -19,12 +19,13 @@ import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
 public class NetworkService {
+    private static final String BASE_URL = "https://89.110.75.34/";
 
 
     private static NetworkService mInstance;
     private final Retrofit mRetrofit;
 
-    private String token;
+    private volatile String token;
 
     public static NetworkService getInstance() {
         if (mInstance == null) {
@@ -41,11 +42,11 @@ public class NetworkService {
         OkHttpClient okHttpClient = new OkHttpClient.Builder()
                 .addInterceptor(chain -> {
                     Request.Builder newRequestBuilder = chain.request().newBuilder();
-                    if (token != null) {
-                        newRequestBuilder.addHeader("Authorization", "Bearer " + token);
+                    String currentToken = token;
+                    if (currentToken != null) {
+                        newRequestBuilder.addHeader("Authorization", "Bearer " + currentToken);
                     }
-                    Request request = newRequestBuilder.addHeader("Content-Type", "application/json")
-                            .build();
+                    Request request = newRequestBuilder.build();
                     return chain.proceed(request);
                 })
                 .connectTimeout(1, TimeUnit.MINUTES)
@@ -54,8 +55,7 @@ public class NetworkService {
                 .build();
 
         mRetrofit = new Retrofit.Builder()
-//                .baseUrl("http://89.110.75.34:7001")
-                .baseUrl("http://192.168.1.222:8080")
+                .baseUrl(BASE_URL)
                 .addConverterFactory(GsonConverterFactory.create(GsonExt.getGson()))
                 .client(okHttpClient)
                 .build();

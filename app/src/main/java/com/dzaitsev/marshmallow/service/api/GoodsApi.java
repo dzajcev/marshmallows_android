@@ -22,13 +22,17 @@ public interface GoodsApi {
     Call<ResultResponse<Good>> getGood(@Path("id") Integer goodId);
 
     @POST("goods")
-    Call<ResultResponse<Good>> saveGood(@Body Good good);
+    Call<ResultResponse<Good>> createGood(@Body Good good);
+
+    @PUT("goods/{id}")
+    Call<ResultResponse<Good>> updateGood(@Path("id") Integer id, @Body Good good);
+
+    default Call<ResultResponse<Good>> saveGood(Good good) {
+        return good.getId() == null ? createGood(good) : updateGood(good.getId(), good);
+    }
 
     @DELETE("goods/{id}")
     Call<ResultResponse<Void>> deleteGood(@Path("id") Integer goodId);
-
-    @PUT("goods/{id}")
-    Call<ResultResponse<Void>> restoreGood(@Path("id") Integer goodId);
 
     @GET("goods/good-with-orders-lines/{id}")
     Call<ResultResponse<Boolean>> checkGoodOnOrdersAvailability(@Path("id") Integer goodId);

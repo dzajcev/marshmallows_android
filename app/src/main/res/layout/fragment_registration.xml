@@ -39,11 +39,11 @@
             <!-- Имя пользователя (Логин) -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/layoutLogin"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:hint="Имя пользователя"
+                android:hint="Почта"
                 app:layout_constraintTop_toBottomOf="@+id/textView"
                 app:startIconDrawable="@drawable/ic_person_24">
 
@@ -51,14 +51,14 @@
                     android:id="@+id/txtLogin"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="text"
+                    android:inputType="textEmailAddress"
                     android:maxLines="1" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <!-- Пароль -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/layoutPassword"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -78,7 +78,7 @@
             <!-- Подтверждение пароля -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/layoutConfirmPassword"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -100,7 +100,7 @@
             <!-- Фамилия -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/layoutLastName"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -119,7 +119,7 @@
             <!-- Имя -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/layoutFirstName"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -142,7 +142,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Роль в системе:"
+                android:text="Роль"
                 android:textColor="?attr/colorPrimary"
                 android:textStyle="bold"
                 app:layout_constraintStart_toStartOf="parent"
@@ -168,7 +168,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Доставка" />
+                    android:text="@string/role_courier" />
             </RadioGroup>
 
             <!-- === КНОПКИ === -->
@@ -202,7 +202,7 @@
                     android:layout_height="56dp"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:backgroundTint="@color/btn_issue_bg"
+                    android:backgroundTint="@color/marsh_accent"
                     android:text="Регистрация"
                     android:textColor="@android:color/white"
                     app:cornerRadius="28dp" />

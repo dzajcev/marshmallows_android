@@ -136,6 +136,9 @@ public final class Navigation {
         Fragment fragment = FragmentFactory.create(identity);
         fragment.setArguments(args);
 
+        if (identity.equals(LoginFragment.IDENTITY)) {
+            backStack.clear();
+        }
         backStack.add(new NavEntry(identity, args));
 
         fragmentManager().beginTransaction()
@@ -156,11 +159,11 @@ public final class Navigation {
         backStack.removeLast();
 
         NavEntry entry = backStack.getLast();
-        Bundle bundle;
-        if (result == null) {
-            bundle = entry.args();
-        } else {
-            bundle = result;
+        Bundle bundle = entry.args();
+        if (result != null) {
+            bundle = bundle == null ? new Bundle() : new Bundle(bundle);
+            bundle.putAll(result);
+            updateCurrentArguments(bundle);
         }
         Fragment fragment = FragmentFactory.create(entry.identity());
         fragment.setArguments(bundle);
@@ -168,6 +171,11 @@ public final class Navigation {
         fragmentManager().beginTransaction()
                 .replace(R.id.frame, fragment)
                 .commitAllowingStateLoss();
+    }
+
+    public void updateCurrentArguments(Bundle args) {
+        NavEntry entry = backStack.removeLast();
+        backStack.add(new NavEntry(entry.identity(), args));
     }
 
     /* ======================= HELPERS ======================= */
@@ -192,7 +200,12 @@ public final class Navigation {
     /* ======================= DATA ======================= */
 
 
+    public boolean canGoBack() {
+        return backStack.size() > 1;
+    }
+
     public boolean callbackBack() {
+        if (backStack.isEmpty()) return false;
         NavEntry last = backStack.getLast();
         if (onBackListeners.isEmpty() || onBackListeners.getLast().onBack(last)) {
             back();

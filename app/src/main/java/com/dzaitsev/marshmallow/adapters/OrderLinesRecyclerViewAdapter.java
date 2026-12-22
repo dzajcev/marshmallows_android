@@ -25,7 +25,6 @@ import com.dzaitsev.marshmallow.dto.Attachment;
 import com.dzaitsev.marshmallow.dto.Good;
 import com.dzaitsev.marshmallow.dto.OrderLine;
 import com.dzaitsev.marshmallow.utils.MoneyUtils;
-import com.dzaitsev.marshmallow.utils.StringUtils;
 
 import java.util.Optional;
 
@@ -75,6 +74,7 @@ public class OrderLinesRecyclerViewAdapter extends AbstractRecyclerViewAdapter<O
         private final Context context;
 
         private boolean lock;
+        private boolean bindingItem;
 
         @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
         public RecyclerViewHolder(View itemView) {
@@ -128,11 +128,12 @@ public class OrderLinesRecyclerViewAdapter extends AbstractRecyclerViewAdapter<O
                 done.setVisibility(View.VISIBLE);
                 done.setOnClickListener(v -> {
                     doneListener.onDone(getItem(), RecyclerViewHolder.this);
-                    setLock(!lock);
+                    setLock(getItem().isDone());
                 });
             } else {
                 done.setVisibility(View.GONE);
             }
+            bindEditors();
         }
 
         private void setLock(boolean lock) {
@@ -159,15 +160,18 @@ public class OrderLinesRecyclerViewAdapter extends AbstractRecyclerViewAdapter<O
 
         public void bind(OrderLine orderLine) {
             super.bind(orderLine);
+            bindingItem = true;
+            price.setError(null);
             done.setChecked(orderLine.isDone());
             titleGood.setText(Optional.ofNullable(orderLine.getGood()).map(Good::getName).orElse(""));
             price.setText(MoneyUtils.moneyToString(orderLine.getPrice()));
             count.setText(Optional.ofNullable(orderLine.getCount()).map(String::valueOf).orElse(""));
-            updateTotal(orderLine);
-            if (orderLine.getGood() == null) {
-                done.setVisibility(View.GONE);
-                count.setFocusable(false);
-            } else {
+            bindingItem = false;
+            displayTotal(orderLine);
+            done.setVisibility(doneListener != null && orderLine.getGood() != null ? View.VISIBLE : View.GONE);
+            Glide.with(context).clear(imageView);
+            imageView.setImageDrawable(null);
+            if (orderLine.getGood() != null) {
                 orderLine.getGood().getImages().stream()
                         .filter(Attachment::isPrimary)
                         .findAny()
@@ -177,15 +181,21 @@ public class OrderLinesRecyclerViewAdapter extends AbstractRecyclerViewAdapter<O
                                 .error(R.drawable.error)
                                 .into(imageView));
             }
+        }
+
+        private void bindEditors() {
             price.addTextChangedListener(new TextWatcher() {
                 @Override
                 public void afterTextChanged(Editable s) {
-                    double prePay = s.toString().isEmpty() ? 0 : Double.parseDouble(s.toString());
-                    if (prePay < 1) {
-                        price.setError("Количество не может быть меньше 1");
-                        price.setText("1");
+                    if (bindingItem || getItem() == null) return;
+                    Double value = MoneyUtils.stringToDouble(s.toString());
+                    if (value == null || value < 1d) {
+                        price.setError("Укажите цену от 1 ₽");
+                        return;
                     }
-                    updateTotal(orderLine);
+                    price.setError(null);
+                    getItem().setPrice(value);
+                    onLineChanged();
                 }
 
                 @Override
@@ -197,16 +207,20 @@ public class OrderLinesRecyclerViewAdapter extends AbstractRecyclerViewAdapter<O
                 }
             });
             plus.setOnClickListener(v -> {
-                int c = Integer.parseInt(count.getText().toString()) + 1;
+                OrderLine orderLine = getItem();
+                int c = Optional.ofNullable(orderLine.getCount()).orElse(0) + 1;
                 count.setText(String.valueOf(c));
-                updateTotal(orderLine);
+                orderLine.setCount(c);
+                onLineChanged();
             });
 
             minus.setOnClickListener(v -> {
-                int c = Math.max(0, Integer.parseInt(count.getText().toString()) - 1);
+                OrderLine orderLine = getItem();
+                int c = Optional.ofNullable(orderLine.getCount()).orElse(0) - 1;
                 if (c > 0) {
                     count.setText(String.valueOf(c));
-                    updateTotal(orderLine);
+                    orderLine.setCount(c);
+                    onLineChanged();
                 } else {
                     new AlertDialog.Builder(context)
                             .setTitle("Удаление товара")
@@ -215,8 +229,11 @@ public class OrderLinesRecyclerViewAdapter extends AbstractRecyclerViewAdapter<O
                                 dialog.dismiss();
                                 if (removeListener != null) {
                                     int adapterPosition = getBindingAdapterPosition();
-                                    removeItem(adapterPosition);
-                                    removeListener.onRemove(adapterPosition);
+                                    if (adapterPosition != androidx.recyclerview.widget.RecyclerView.NO_POSITION
+                                            && getItem() == orderLine) {
+                                        removeItem(adapterPosition);
+                                        removeListener.onRemove(adapterPosition);
+                                    }
                                 }
                             })
                             .setNegativeButton("Нет", (dialog, which) -> dialog.dismiss())
@@ -225,25 +242,15 @@ public class OrderLinesRecyclerViewAdapter extends AbstractRecyclerViewAdapter<O
             });
         }
 
-        private void updateTotal(OrderLine orderLine) {
-            double price = Optional.ofNullable(this.price.getText())
-                    .map(Object::toString)
-                    .map(MoneyUtils::stringToDouble)
-                    .orElse(0d);
-            int count = Optional.ofNullable(this.count.getText())
-                    .map(Object::toString)
-                    .filter(f -> !StringUtils.isEmpty(f))
-                    .map(Integer::parseInt)
-                    .orElse(0);
-            double oldTotal = Optional.ofNullable(orderLine.getCount()).orElse(0)
-                    * Optional.ofNullable(orderLine.getPrice()).orElse(0d);
-            orderLine.setCount(count);
-            orderLine.setPrice(price);
-            double total = price * count;
-            this.total.setText(String.format("Итого: %s ₽", total));
-            if (changeSumListener != null && total != oldTotal) {
-                changeSumListener.onChange();
-            }
+        private void onLineChanged() {
+            displayTotal(getItem());
+            if (changeSumListener != null) changeSumListener.onChange();
+        }
+
+        private void displayTotal(OrderLine orderLine) {
+            double total = Optional.ofNullable(orderLine.getPrice()).orElse(0d)
+                    * Optional.ofNullable(orderLine.getCount()).orElse(0);
+            this.total.setText("Итого: " + MoneyUtils.moneyWithCurrencyToString(total));
         }
 
     }
@@ -261,7 +268,8 @@ public class OrderLinesRecyclerViewAdapter extends AbstractRecyclerViewAdapter<O
     @Override
     public void onBindViewHolder(@NonNull RecyclerViewHolder holder, int position) {
         super.onBindViewHolder(holder, position);
-        holder.setLock(getShowItems().get(position).isDone());
+        OrderLine line = getShowItems().get(position);
+        holder.setLock(line.isDone() || line.getGood() == null || doneListener == null);
     }
 
 }

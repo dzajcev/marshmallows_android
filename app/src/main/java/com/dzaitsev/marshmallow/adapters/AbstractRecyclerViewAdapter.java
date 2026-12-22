@@ -5,6 +5,7 @@ import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.dzaitsev.marshmallow.R;
+import com.google.android.material.card.MaterialCardView;
 import com.dzaitsev.marshmallow.adapters.listeners.EditItemListener;
 import com.dzaitsev.marshmallow.adapters.listeners.SelectItemListener;
 import com.dzaitsev.marshmallow.utils.StringUtils;
@@ -42,7 +43,9 @@ public abstract class AbstractRecyclerViewAdapter<T, A extends AbstractRecyclerV
             color = ContextCompat.getColor(holder.getView().getContext(), R.color.row_2);
         }
         holder.originalColor = color;
-        holder.getView().setBackgroundColor(color);
+        if (!(holder.getView() instanceof MaterialCardView)) {
+            holder.getView().setBackgroundColor(color);
+        }
         holder.bind(showItems.get(position));
         holder.setSelectItemListener(selectItemListener);
         holder.setEditItemListener(editItemListener);
@@ -73,7 +76,12 @@ public abstract class AbstractRecyclerViewAdapter<T, A extends AbstractRecyclerV
 
     public void removeItem(int position) {
         T orderLine = getShowItems().get(position);
-        getOriginalItems().remove(orderLine);
+        for (int i = 0; i < originalItems.size(); i++) {
+            if (originalItems.get(i) == orderLine) {
+                originalItems.remove(i);
+                break;
+            }
+        }
         showItems = new ArrayList<>(originalItems);
         notifyDataSetChanged();
     }

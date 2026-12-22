@@ -27,7 +27,14 @@ public interface OrdersApi {
     Call<ResultResponse<Order>> getOrder(@Path("id") Integer orderId);
 
     @POST("orders")
-    Call<ResultResponse<Void>> saveOrder(@Body Order order);
+    Call<ResultResponse<Void>> createOrder(@Body Order order);
+
+    @PUT("orders/{id}")
+    Call<ResultResponse<Void>> updateOrder(@Path("id") Integer id, @Body Order order);
+
+    default Call<ResultResponse<Void>> saveOrder(Order order) {
+        return order.getId() == null ? createOrder(order) : updateOrder(order.getId(), order);
+    }
 
     @DELETE("orders/{id}")
     Call<ResultResponse<Void>> deleteOrder(@Path("id") Integer orderId);

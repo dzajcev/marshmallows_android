@@ -1,139 +1,61 @@
 package com.dzaitsev.marshmallow.adapters;
 
-import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 
 import com.dzaitsev.marshmallow.R;
 import com.dzaitsev.marshmallow.dto.Delivery;
 import com.dzaitsev.marshmallow.dto.DeliveryStatus;
 import com.dzaitsev.marshmallow.dto.OrderStatus;
-import com.dzaitsev.marshmallow.utils.authorization.AuthorizationHelper;
-import com.google.android.material.card.MaterialCardView;
+import com.dzaitsev.marshmallow.dto.User;
+import com.dzaitsev.marshmallow.utils.ScreenStyle;
 
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 
 public class DeliveryRecyclerViewAdapter extends AbstractRecyclerViewAdapter<Delivery, DeliveryRecyclerViewAdapter.RecycleViewHolder> {
-    private final static DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-    private final static DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
-
-    @Override
-    public void onBindViewHolder(@NonNull RecycleViewHolder holder, int position) {
-        super.onBindViewHolder(holder, position);
-
-        Delivery item = getShowItems().get(position);
-
-        // Работаем с цветом фона карточки через MaterialCardView
-        if (holder.itemView instanceof MaterialCardView) {
-            MaterialCardView card = (MaterialCardView) holder.itemView;
-
-            if (item.getDeliveryStatus() == DeliveryStatus.DONE) {
-                card.setCardBackgroundColor(ContextCompat.getColor(holder.getView().getContext(), R.color.green));
-            } else if (item.getDeliveryStatus() == DeliveryStatus.IN_PROGRESS) {
-                card.setCardBackgroundColor(ContextCompat.getColor(holder.getView().getContext(), R.color.light_green));
-            } else {
-                // Сбрасываем на белый для остальных статусов (важно при переиспользовании view)
-                card.setCardBackgroundColor(Color.WHITE);
-            }
-        }
-    }
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("d MMMM");
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 
     public static class RecycleViewHolder extends AbstractRecyclerViewHolder<Delivery> {
+        private final TextView reference;
+        private final TextView hours;
+        private final TextView status;
+        private final TextView progress;
+        private final TextView executor;
 
-        private final TextView id;
-        private final TextView deliveryDate;
-        private final TextView start;
-        private final TextView end;
-        private final TextView deliveryStatus;
-
-        // Новые поля для прогресса
-        private final TextView ordersCountText;
-        private final ProgressBar ordersProgress;
-
-        private final View executorLayout;
-        private final TextView txtAuthor;
-        private final TextView txtExecutor;
-
-        public RecycleViewHolder(@NonNull View itemView) {
-            super(itemView);
-            id = itemView.findViewById(R.id.deliveryItemId);
-            deliveryDate = itemView.findViewById(R.id.deliveryDate);
-            start = itemView.findViewById(R.id.deliveryStart);
-            end = itemView.findViewById(R.id.deliveryEnd);
-            deliveryStatus = itemView.findViewById(R.id.deliveryStatus);
-
-            // Инициализация новых View
-            ordersCountText = itemView.findViewById(R.id.ordersCountText);
-            ordersProgress = itemView.findViewById(R.id.ordersProgress);
-
-            executorLayout = itemView.findViewById(R.id.executorLayout);
-            txtAuthor = itemView.findViewById(R.id.txtAuthor);
-            txtExecutor = itemView.findViewById(R.id.txtExecutor);
+        public RecycleViewHolder(@NonNull View view) {
+            super(view);
+            reference = view.findViewById(R.id.deliveryItemId);
+            hours = view.findViewById(R.id.deliveryHours);
+            status = view.findViewById(R.id.deliveryStatus);
+            progress = view.findViewById(R.id.ordersCountText);
+            executor = view.findViewById(R.id.txtExecutor);
         }
 
         @Override
         public void bind(Delivery item) {
             super.bind(item);
-            id.setText(String.format("#%s", getItem().getId()));
-
-            if (item.getDeliveryDate() != null) {
-                deliveryDate.setText(dateTimeFormatter.format(item.getDeliveryDate()));
-            }
-            if (item.getStart() != null) {
-                start.setText(timeFormatter.format(item.getStart()));
-            }
-            if (item.getEnd() != null) {
-                end.setText(timeFormatter.format(item.getEnd()));
-            }
-
-            deliveryStatus.setText(item.getDeliveryStatus().getText());
-
-            // --- Логика подсчета заказов и прогресса ---
-            int total = Optional.ofNullable(item.getOrders()).map(List::size).orElse(0);
-            long doneCount = Optional.ofNullable(item.getOrders()).orElse(new ArrayList<>())
-                    .stream().filter(f -> f.getOrderStatus() == OrderStatus.SHIPPED)
-                    .count();
-            int done = (int) doneCount;
-
-            // Установка текста "5 / 10"
-            ordersCountText.setText(String.format("%d / %d", done, total));
-
-            // Установка прогресс-бара
-            if (total > 0) {
-                int progress = (int) ((float) done / total * 100);
-                ordersProgress.setProgress(progress);
-            } else {
-                ordersProgress.setProgress(0);
-            }
-            // -------------------------------------------
-
-            if (item.getCreateUser() != null && item.getExecutor() != null && !item.getCreateUser().equals(item.getExecutor())) {
-                executorLayout.setVisibility(View.VISIBLE);
-                AuthorizationHelper.getInstance().getUserData()
-                        .ifPresent(user -> {
-                            if (item.getCreateUser().getId().equals(user.getId())) {
-                                txtAuthor.setText("Я");
-                            } else {
-                                txtAuthor.setText(item.getCreateUser().getFullName());
-                            }
-                            if (item.getExecutor().getId().equals(user.getId())) {
-                                txtExecutor.setText("Я");
-                            } else {
-                                txtExecutor.setText(item.getExecutor().getFullName());
-                            }
-                        });
-
-            } else {
-                executorLayout.setVisibility(View.GONE);
+            var context = getView().getContext();
+            String date = Optional.ofNullable(item.getDeliveryDate()).map(DATE_FORMAT::format).orElse("");
+            reference.setText(context.getString(R.string.list_reference, item.getId(), date));
+            String start = Optional.ofNullable(item.getStart()).map(TIME_FORMAT::format).orElse("");
+            String end = Optional.ofNullable(item.getEnd()).map(TIME_FORMAT::format).orElse("");
+            hours.setText(start + "–" + end);
+            int delivered = (int) item.getOrders().stream().filter(order -> order.getOrderStatus() == OrderStatus.SHIPPED).count();
+            progress.setText(context.getString(R.string.delivery_progress, delivered, item.getOrders().size()));
+            executor.setText(Optional.ofNullable(item.getExecutor()).map(User::getFullName)
+                    .orElseGet(() -> context.getString(R.string.executor_unassigned)));
+            DeliveryStatus value = Optional.ofNullable(item.getDeliveryStatus()).orElse(DeliveryStatus.NEW);
+            status.setText(value.getText());
+            switch (value) {
+                case DONE -> ScreenStyle.badge(status, R.color.done_bg, R.color.green);
+                case IN_PROGRESS -> ScreenStyle.badge(status, R.color.marsh_amber_container, R.color.marsh_amber);
+                default -> ScreenStyle.badge(status, R.color.marsh_container, R.color.marsh_accent);
             }
         }
     }
@@ -141,8 +63,6 @@ public class DeliveryRecyclerViewAdapter extends AbstractRecyclerViewAdapter<Del
     @NonNull
     @Override
     public RecycleViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View inflate = LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.delivery_list_item, parent, false);
-        return new RecycleViewHolder(inflate);
+        return new RecycleViewHolder(LayoutInflater.from(parent.getContext()).inflate(R.layout.delivery_list_item, parent, false));
     }
 }

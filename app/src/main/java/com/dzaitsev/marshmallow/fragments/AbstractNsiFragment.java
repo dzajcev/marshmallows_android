@@ -1,8 +1,6 @@
 package com.dzaitsev.marshmallow.fragments;
 
 import android.os.Bundle;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,16 +17,17 @@ import com.dzaitsev.marshmallow.adapters.listeners.EditItemListener;
 import com.dzaitsev.marshmallow.adapters.listeners.OnCreateListener;
 import com.dzaitsev.marshmallow.adapters.listeners.SelectItemListener;
 import com.dzaitsev.marshmallow.databinding.FragmentAbstractNsiBinding;
+import com.dzaitsev.marshmallow.dto.Client;
 import com.dzaitsev.marshmallow.dto.NsiItem;
-import com.dzaitsev.marshmallow.dto.Order;
 import com.dzaitsev.marshmallow.dto.response.ResultResponse;
-import com.dzaitsev.marshmallow.utils.GsonHelper;
-import com.dzaitsev.marshmallow.utils.StringUtils;
+import com.dzaitsev.marshmallow.utils.EditTextUtil;
 import com.dzaitsev.marshmallow.utils.navigation.Navigation;
 import com.dzaitsev.marshmallow.utils.network.NetworkExecutorHelper;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -44,7 +43,7 @@ public abstract class AbstractNsiFragment<T extends NsiItem,
 
     private A mAdapter;
 
-    private Order order;
+    private int currentRequest;
 
     @Setter
     private SelectItemListener<T> selectListener;
@@ -68,54 +67,40 @@ public abstract class AbstractNsiFragment<T extends NsiItem,
     }
 
     protected Boolean determineRequestValue() {
-        if (order == null) {
-            return Optional.of(binding.checkBoxTriStates.getState()).map(m -> {
-                if (m == 1) {
-                    binding.checkBoxTriStates.setText("Активные");
-                    return true;
-                } else if (m == 0) {
-                    binding.checkBoxTriStates.setText("Не активные");
-                    return false;
-                } else {
-                    binding.checkBoxTriStates.setText("Все");
-                    return null;
-                }
-            }).orElse(null);
-        } else {
-            return true;
-        }
+        int selected = binding.catalogFilters.getCheckedChipId();
+        if (selected == R.id.catalogAll) return null;
+        return selected != R.id.catalogArchive;
     }
 
-    protected abstract Call<ResultResponse<List<T>>> getCall(Boolean bool);
+    protected abstract Call<ResultResponse<List<T>>> getCall(Boolean active);
 
     private void refresh() {
+        int request = ++currentRequest;
+        new NetworkExecutorHelper<>(requireActivity(), getCall(determineRequestValue())).invoke(response -> {
+            if (binding == null || request != currentRequest) return;
+            List<T> items = Optional.ofNullable(response.body()).map(ResultResponse::getData).orElse(List.of());
+            mAdapter.setItems(items.stream().sorted(Comparator.comparing(NsiItem::getName,
+                    Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))).collect(Collectors.toList()));
+            applySearch();
+        });
+    }
 
-        new NetworkExecutorHelper<>(requireActivity(),
-                getCall(determineRequestValue())).invoke(response -> Optional.ofNullable(response.body())
-                .ifPresent(r -> {
-                    if (mAdapter != null) {
-                        mAdapter.setItems(Optional.of(r)
-                                .map(ResultResponse::getData)
-                                .orElseThrow(() -> new RuntimeException("error of fetching data"))
-                                .stream()
-                                .sorted(Comparator.comparing(NsiItem::getName)).collect(Collectors.toList()));
-                        if (!StringUtils.isEmpty(binding.searchField.getText().toString())) {
-                            mAdapter.filter(binding.searchField.getText().toString());
-                        }
-                    }
-                }));
+    private void applySearch() {
+        mAdapter.filter(binding.searchField.getText().toString().trim().toLowerCase(Locale.ROOT));
+        binding.emptyState.setVisibility(mAdapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
     }
 
     public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         final RecyclerView recyclerView = view.findViewById(R.id.abstractNsiListView);
         recyclerView.setLayoutManager(new LinearLayoutManager(view.getContext()));
-        order = Optional.ofNullable(getArguments())
-                .map(m -> GsonHelper.deserialize(m.getString("order"), Order.class)).orElse(null);
-        if (order != null) {
-            binding.checkBoxTriStates.setVisibility(View.GONE);
-        }
-        binding.checkBoxTriStates.setOnCheckedChangeListener((buttonView, isChecked) -> refresh());
+        boolean isClients = ClientsFragment.IDENTITY.equals(getUniqueName());
+        binding.catalogSearchLayout.setHint(isClients ? R.string.search_clients : R.string.search_by_name);
+        binding.nsiCreate.setText(isClients ? R.string.create_client : R.string.create_good);
+        binding.catalogFilters.check(R.id.catalogActive);
+        boolean isSelecting = selectListener != null;
+        binding.catalogFilters.setVisibility(isSelecting ? View.GONE : View.VISIBLE);
+        binding.catalogFilters.setOnCheckedStateChangeListener((group, checked) -> refresh());
 
         if (selectListener == null) {
             binding.abstractNsiListBack.setVisibility(View.GONE);
@@ -135,22 +120,10 @@ public abstract class AbstractNsiFragment<T extends NsiItem,
             });
         }
         binding.abstractNsiListBack.setOnClickListener(v -> Navigation.getNavigation().back());
-        mAdapter.setFilterPredicate(s -> item -> item.getName().toLowerCase().contains(s.toLowerCase()));
+        mAdapter.setFilterPredicate(query -> item -> Objects.toString(item.getName(), "").toLowerCase(Locale.ROOT).contains(query)
+                || item instanceof Client client && Objects.toString(client.getPhone(), "").contains(query));
         recyclerView.setAdapter(mAdapter);
-        binding.searchField.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void afterTextChanged(Editable s) {
-                mAdapter.filter(s.toString());
-            }
-
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-            }
-        });
+        EditTextUtil.afterChange(binding.searchField, query -> applySearch());
         binding.nsiCreate.setOnClickListener(view1 -> {
             if (onCreateListener != null) {
                 onCreateListener.onCreateItem();
@@ -163,7 +136,7 @@ public abstract class AbstractNsiFragment<T extends NsiItem,
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        binding.abstractNsiListView.setAdapter(null);
         binding = null;
-        mAdapter = null;
     }
 }

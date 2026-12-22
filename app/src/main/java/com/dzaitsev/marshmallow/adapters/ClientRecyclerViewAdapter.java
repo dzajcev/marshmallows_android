@@ -1,45 +1,28 @@
 package com.dzaitsev.marshmallow.adapters;
 
-import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 
 import com.dzaitsev.marshmallow.R;
 import com.dzaitsev.marshmallow.dto.Client;
 import com.dzaitsev.marshmallow.utils.AvatarUtils;
-import com.google.android.material.card.MaterialCardView;
 
 public class ClientRecyclerViewAdapter extends AbstractRecyclerViewAdapter<Client, AbstractRecyclerViewHolder<Client>> {
-
-    @Override
-    public void onBindViewHolder(@NonNull AbstractRecyclerViewHolder<Client> holder, int position) {
-        super.onBindViewHolder(holder, position);
-        // Если клиент неактивен, затемняем всю карточку, иначе - сбрасываем (делаем белой)
-        if (!getShowItems().get(position).isActive()) {
-            // Фон карточки для неактивных
-            ((MaterialCardView) holder.itemView).setCardBackgroundColor(
-                    ContextCompat.getColor(holder.getView().getContext(), R.color.grey));
-        } else {
-            // Фон карточки для активных (белый)
-            ((MaterialCardView) holder.itemView).setCardBackgroundColor(Color.WHITE);
-        }
-    }
 
     private static class RecycleViewHolder extends AbstractRecyclerViewHolder<Client> {
         private final TextView name;
         private final TextView avatarText;
-        private final MaterialCardView avatarContainer;
+        private final TextView subtitle;
 
         public RecycleViewHolder(@NonNull View itemView) {
             super(itemView);
             name = itemView.findViewById(R.id.clientName);
             avatarText = itemView.findViewById(R.id.avatarText);
-            avatarContainer = itemView.findViewById(R.id.avatarContainer);
+            subtitle = itemView.findViewById(R.id.clientSubtitle);
         }
 
         @Override
@@ -49,8 +32,16 @@ public class ClientRecyclerViewAdapter extends AbstractRecyclerViewAdapter<Clien
 
             name.setText(clientName);
             avatarText.setText(AvatarUtils.getInitials(clientName));
-            avatarText.setTextColor(Color.DKGRAY);
-            avatarContainer.setCardBackgroundColor(AvatarUtils.getColorForName(clientName));
+            String phone = item.getPhone();
+            if (phone != null && phone.matches("[0-9]{10}")) {
+                phone = phone.replaceFirst("([0-9]{3})([0-9]{3})([0-9]{2})([0-9]{2})", "+7 $1 $2-$3-$4");
+            }
+            String address = item.getDefaultDeliveryAddress();
+            String description = java.util.stream.Stream.of(phone, address)
+                    .filter(value -> value != null && !value.trim().isEmpty())
+                    .collect(java.util.stream.Collectors.joining(" · "));
+            subtitle.setText(description);
+            subtitle.setVisibility(description.isEmpty() ? View.GONE : View.VISIBLE);
         }
     }
 

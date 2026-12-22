@@ -1,153 +1,84 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/orderItemLayout"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="16dp"
-    android:layout_marginVertical="8dp"
-    android:clickable="true"
-    android:focusable="true"
-    app:cardBackgroundColor="@android:color/white"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="2dp"
-    app:rippleColor="#20000000">
+    android:orientation="vertical"
+    android:paddingBottom="9dp">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <TextView
+        android:id="@+id/orderDateGroup"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="12dp">
+        android:paddingTop="6dp"
+        android:paddingBottom="8dp"
+        android:textColor="@color/marsh_muted"
+        android:textStyle="bold"
+        android:accessibilityHeading="true"
+        android:visibility="gone" />
 
-        <!-- ID заказа -->
-        <TextView
-            android:id="@+id/orderItemId"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="?attr/colorPrimary"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            tools:text="#1024" />
-
-        <!-- Имя клиента -->
-        <TextView
-            android:id="@+id/orderItemClientName"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@android:color/black"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:layout_constraintBaseline_toBaselineOf="@id/orderItemId"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@id/orderItemId"
-            tools:text="Иван Иванов" />
-
-        <!-- Разделитель -->
-        <View
-            android:id="@+id/dividerHeader"
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/orderItemLayout"
+        style="@style/Widget.Marshmallow.Card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:foreground="?attr/selectableItemBackground">
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="8dp"
-            android:background="#F0F0F0"
-            app:layout_constraintTop_toBottomOf="@id/orderItemClientName" />
-
-        <!-- Блок дат (Создан / Дедлайн) -->
-        <TextView
-            android:id="@+id/labelCreated"
-            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Создан:"
-            android:textColor="@android:color/darker_gray"
-            android:textSize="12sp"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/dividerHeader" />
-
-        <TextView
-            android:id="@+id/orderItemDateCreate"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:textColor="@android:color/black"
-            android:textSize="12sp"
-            app:layout_constraintBaseline_toBaselineOf="@id/labelCreated"
-            app:layout_constraintStart_toEndOf="@id/labelCreated"
-            tools:text="12.05.2023" />
-
-        <TextView
-            android:id="@+id/labelDeadline"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:text="Дедлайн:"
-            android:textColor="@android:color/darker_gray"
-            android:textSize="12sp"
-            app:layout_constraintBaseline_toBaselineOf="@id/labelCreated"
-            app:layout_constraintStart_toEndOf="@+id/orderItemDateCreate" />
-
-        <TextView
-            android:id="@+id/orderItemDeadline"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:textColor="@color/design_default_color_error"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            app:layout_constraintBaseline_toBaselineOf="@id/labelDeadline"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@id/labelDeadline"
-            tools:text="20.05.2023" />
-
-        <!-- Статус -->
-        <com.google.android.material.chip.Chip
-            android:id="@+id/ordertemStatus"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:clickable="false"
-            android:minHeight="32dp"
-            android:textColor="@android:color/black"
-            android:textSize="12sp"
-            app:chipBackgroundColor="#F5F5F5"
-            app:chipCornerRadius="8dp"
-            app:chipMinTouchTargetSize="0dp"
-            app:ensureMinTouchTargetSize="false"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/labelCreated"
-            tools:text="В работе" />
-
-        <!-- Сумма к оплате (справа от статуса) -->
-        <TextView
-            android:id="@+id/labelPay"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="К оплате:"
-            android:textColor="@android:color/darker_gray"
-            android:textSize="12sp"
-            android:fontFamily="sans-serif-medium"
-            app:layout_constraintBottom_toBottomOf="@id/orderItemToPay"
-            app:layout_constraintEnd_toStartOf="@id/orderItemToPay"
-            app:layout_constraintTop_toTopOf="@id/orderItemToPay"
-            android:layout_marginEnd="6dp"/>
-
-        <TextView
-            android:id="@+id/orderItemToPay"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@android:color/black"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            app:layout_constraintBottom_toBottomOf="@id/ordertemStatus"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="@id/ordertemStatus"
-            tools:text="15 500 ₽" />
-
-    </androidx.constraintlayout.widget.ConstraintLayout>
-
-</com.google.android.material.card.MaterialCardView>
+            android:orientation="vertical"
+            android:padding="15dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+                <TextView
+                    android:id="@+id/orderItemId"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="@color/marsh_muted"
+                    android:textSize="12sp" />
+                <TextView
+                    android:id="@+id/ordertemStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="4dp"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center_vertical">
+                <TextView
+                    android:id="@+id/orderItemClientName"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="@color/marsh_ink"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/orderTotal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:textColor="@color/marsh_ink"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+            <TextView
+                android:id="@+id/orderContents"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:maxLines="2"
+                android:ellipsize="end"
+                android:textColor="@color/marsh_muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+</LinearLayout>

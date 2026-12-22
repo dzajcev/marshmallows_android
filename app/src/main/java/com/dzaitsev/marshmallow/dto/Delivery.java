@@ -12,11 +12,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.AbstractMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Collectors;
+import java.util.Set;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -26,6 +27,8 @@ import lombok.Setter;
 public class Delivery implements Serializable, Cloneable {
 
     private Integer id;
+
+    private Long version;
     private LocalDateTime createDate;
     private User executor;
 
@@ -54,13 +57,22 @@ public class Delivery implements Serializable, Cloneable {
                 && Objects.equals(executor, delivery.executor)
                 && Objects.equals(start, delivery.start) && Objects.equals(end, delivery.end)
                 && Objects.equals(StringUtils.normalize(comment), StringUtils.normalize(delivery.comment))
-                && new HashSet<>(getOrders()).equals(new HashSet<>(delivery.getOrders()));
+                && Objects.equals(deliveryStatus, delivery.deliveryStatus)
+                && ordersById().equals(delivery.ordersById());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(deliveryDate, start, end, executor, comment,
-                getOrders().stream().sorted(Comparator.comparingInt(Order::hashCode)).collect(Collectors.toList()));
+        return Objects.hash(deliveryDate, start, end, executor, StringUtils.normalize(comment),
+                deliveryStatus, ordersById());
+    }
+
+    private Set<Map.Entry<Integer, Order>> ordersById() {
+        Set<Map.Entry<Integer, Order>> ordersById = new HashSet<>();
+        for (Order order : getOrders()) {
+            ordersById.add(new AbstractMap.SimpleImmutableEntry<>(order.getId(), order));
+        }
+        return ordersById;
     }
 
     @NonNull

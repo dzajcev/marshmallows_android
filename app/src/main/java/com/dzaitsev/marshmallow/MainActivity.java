@@ -18,6 +18,7 @@ import androidx.fragment.app.Fragment;
 import com.dzaitsev.marshmallow.dto.DeliveryFilter;
 import com.dzaitsev.marshmallow.dto.DeliveryStatus;
 import com.dzaitsev.marshmallow.dto.OrderStatus;
+import com.dzaitsev.marshmallow.dto.UserRole;
 import com.dzaitsev.marshmallow.dto.OrdersFilter;
 import com.dzaitsev.marshmallow.dto.authorization.request.SignInRequest;
 import com.dzaitsev.marshmallow.dto.authorization.request.SignUpRequest;
@@ -97,22 +98,23 @@ public class MainActivity extends AppCompatActivity {
         userCard.setOnClickListener(v -> Navigation.getNavigation().forward( UserCardFragment.IDENTITY));
 
         getSupportFragmentManager().addFragmentOnAttachListener((fragmentManager, fragment) -> {
-            if (fragment instanceof IdentityFragment identityFragment) {
-                if ((Navigation.getNavigation().getRootFragments().stream()
-                        .anyMatch(a -> a.equals(identityFragment.getUniqueName())))
-                        && (fragment.getArguments() == null || fragment.getArguments().isEmpty())) {
-                    userCard.setVisibility(View.VISIBLE);
-                } else {
-                    userCard.setVisibility(View.GONE);
+            if (fragment instanceof IdentityFragment destination) {
+                Navigation navigation = Navigation.getNavigation();
+                boolean root = navigation.getRootFragments().contains(destination.getUniqueName())
+                        && (fragment.getArguments() == null || fragment.getArguments().isEmpty());
+                userCard.setVisibility(root ? View.VISIBLE : View.GONE);
+                toolbar.setSubtitle(root ? getString(AuthorizationHelper.getInstance().getUserRole() == UserRole.DELIVERYMAN
+                        ? R.string.role_courier : R.string.role_production) : null);
+                if (getSupportActionBar() != null) {
+                    getSupportActionBar().setDisplayHomeAsUpEnabled(!root && navigation.canGoBack());
                 }
             }
         });
+        toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
         NetworkExecutorHelper.setGlobalErrorListener(new NetworkExecutorHelper.OnErrorListener() {
             @Override
             public void onError(String code, String text) {
                 switch (code) {
-                    case "AUTH006" -> {//обновление токена
-                    }
                     case "AUTH001" -> //код неверный
                             Toast.makeText(MainActivity.this, text, Toast.LENGTH_SHORT).show();
                     case "AUTH008" -> {
@@ -133,8 +135,10 @@ public class MainActivity extends AppCompatActivity {
                     default -> {
                         Fragment fragmentById = getSupportFragmentManager().findFragmentById(R.id.frame);
                         Toast.makeText(MainActivity.this, text, Toast.LENGTH_SHORT).show();
+                        AuthorizationHelper.getInstance().updateSignInRequest(null);
+                        AuthorizationHelper.getInstance().updateUserData(null);
+                        NetworkService.getInstance().refreshToken(null);
                         if (!(fragmentById instanceof LoginFragment)) {
-                            AuthorizationHelper.getInstance().updateSignInRequest(null);
                             Navigation.getNavigation().forward(LoginFragment.IDENTITY);
                         }
                     }

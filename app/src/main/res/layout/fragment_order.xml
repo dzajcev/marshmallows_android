@@ -9,6 +9,10 @@
     tools:context=".fragments.OrderFragment">
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/orderTabLayout"
+        android:background="@color/marsh_nav"
+        app:tabIndicatorColor="@color/marsh_accent"
+        app:tabSelectedTextColor="@color/marsh_accent"
+        app:tabTextColor="@color/marsh_muted"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         app:tabIndicatorFullWidth="false"
@@ -26,6 +30,7 @@
         app:layout_constraintEnd_toEndOf="parent"/>
 <LinearLayout
     android:id="@+id/buttons_layout"
+    android:background="@color/marsh_surface"
     android:layout_width="match_parent"
     android:orientation="horizontal"
     app:layout_constraintStart_toStartOf="parent"
@@ -38,7 +43,7 @@
         android:layout_height="56dp"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="16dp"
-        android:backgroundTint="@color/btn_issue_bg"
+        android:backgroundTint="@color/marsh_accent"
         android:text="Сохранить"
         android:textAllCaps="false"
         android:textColor="@android:color/white"
@@ -48,15 +53,14 @@
  />
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnIssue"
+        style="@style/Widget.Marshmallow.Button.Secondary"
         android:layout_width="0dp"
         android:layout_weight="5"
         android:layout_height="56dp"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="16dp"
-        android:backgroundTint="@color/btn_issue_bg"
         android:text="Выдать"
         android:textAllCaps="false"
-        android:textColor="@android:color/white"
         app:cornerRadius="28dp"
         app:iconGravity="textStart"
         app:layout_constraintHorizontal_bias="0.0"

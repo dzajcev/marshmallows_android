@@ -207,14 +207,27 @@ public class GoodCardFragment extends Fragment implements IdentityFragment, Menu
                 });
     }
 
+    private void setArchiveState(boolean active) {
+        Good updated = GsonHelper.deserialize(GsonHelper.serialize(incomingGood), Good.class);
+        updated.setActive(active);
+        new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance().getGoodsApi().saveGood(updated))
+                .invoke(response -> Navigation.getNavigation().back());
+    }
+
     @Override
     public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
         if (good != null && good.getId() != null) {
+            if (incomingGood.isActive()) {
+                menu.add(R.string.archive_action).setOnMenuItemClickListener(item -> {
+                    setArchiveState(false);
+                    return true;
+                });
+            }
             MenuItem deleteClient = menu.add("Удалить");
             if (incomingGood.isActive()) {
                 deleteClient.setTitle("Удалить");
             } else {
-                deleteClient.setTitle("Восстановить");
+                deleteClient.setTitle(R.string.restore_action);
             }
             deleteClient.setOnMenuItemClickListener(item -> {
                 AlertDialog.Builder builder = new AlertDialog.Builder(GoodCardFragment.this.getActivity());
@@ -226,19 +239,18 @@ public class GoodCardFragment extends Fragment implements IdentityFragment, Menu
                                 return;
                             }
                             String text = "";
-                            if (incomingGood.isActive() && Boolean.FALSE.equals(booleanResponse.body())) {
+                            if (incomingGood.isActive() && booleanResponse.body() != null && Boolean.FALSE.equals(booleanResponse.body().getData())) {
                                 text = "\nЗапись будет удалена безвозвратно";
                             }
                             builder.setMessage("Вы уверены?" + text);
                             builder.setPositiveButton("Да", (dialog, id) -> {
                                 GoodsApi goodsApi = NetworkService.getInstance().getGoodsApi();
-                                new NetworkExecutorHelper<>(requireActivity(),
-                                        incomingGood.isActive() ? goodsApi.deleteGood(good.getId()) : goodsApi.restoreGood(good.getId()))
-                                        .invoke(response -> {
-                                            if (response.isSuccessful()) {
-                                                Navigation.getNavigation().back();
-                                            }
-                                        });
+                                if (incomingGood.isActive()) {
+                                    new NetworkExecutorHelper<>(requireActivity(), goodsApi.deleteGood(good.getId()))
+                                            .invoke(response -> Navigation.getNavigation().back());
+                                } else {
+                                    setArchiveState(true);
+                                }
                             });
                             builder.setNegativeButton("Нет", (dialog, id) -> dialog.cancel());
                             builder.create().show();

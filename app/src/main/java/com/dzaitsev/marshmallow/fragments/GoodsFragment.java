@@ -13,6 +13,7 @@ import com.dzaitsev.marshmallow.utils.GsonHelper;
 import com.dzaitsev.marshmallow.utils.navigation.Navigation;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import retrofit2.Call;
@@ -41,12 +42,12 @@ public class GoodsFragment extends AbstractNsiFragment<Good, GoodRecyclerViewAda
                     .map(m -> (SelectItemListener<Good>) item -> {
                         Bundle bundle = new Bundle();
                         orderCardBundle.getOrderLines().stream()
-                                .filter(f -> f.getNum().equals(orderline))
+                                .filter(f -> Objects.equals(f.getNum(), orderline))
                                 .findAny().ifPresent(orderLine -> {
                                     if (orderLine.getGood() == null) {
                                         Optional<OrderLine> any = orderCardBundle.getOrderLines().stream()
                                                 .filter(f -> f.getGood() != null)
-                                                .filter(f -> f.getGood().getId().equals(item.getId()))
+                                                .filter(f -> f.getGood() != null && Objects.equals(f.getGood().getId(), item.getId()))
                                                 .findAny();
                                         if (any.isPresent()) {
                                             OrderLine orderLine12 = any.get();

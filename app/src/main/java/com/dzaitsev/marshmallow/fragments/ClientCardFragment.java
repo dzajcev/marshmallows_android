@@ -77,7 +77,7 @@ public class ClientCardFragment extends Fragment implements IdentityFragment {
                 && StringUtils.isEmpty(client.getComment())
                 && StringUtils.isEmpty(client.getDefaultDeliveryAddress())
                 && StringUtils.isEmpty(client.getPhone())
-                && client.getLinkChannels().isEmpty()) {
+                && client.getLinkChannels().isEmpty() && incomingClient.getId() == null) {
             return false;
         }
         return !client.equals(incomingClient);
@@ -112,11 +112,15 @@ public class ClientCardFragment extends Fragment implements IdentityFragment {
             menuHost.addMenuProvider(new MenuProvider() {
                 @Override
                 public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
-                    MenuItem deleteClient = menu.add("Удалить");
                     if (incomingClient.isActive()) {
-                        deleteClient.setTitle("Удалить");
-                    } else {
-                        deleteClient.setTitle("Восстановить");
+                        menu.add(R.string.archive_action).setOnMenuItemClickListener(item -> {
+                            setClientActive(false);
+                            return true;
+                        });
+                    }
+                    MenuItem deleteClient = menu.add("Удалить");
+                    if (!incomingClient.isActive()) {
+                        deleteClient.setTitle(R.string.restore_action);
                     }
                     deleteClient.setOnMenuItemClickListener(item -> {
                         handleDeleteClient();
@@ -158,24 +162,30 @@ public class ClientCardFragment extends Fragment implements IdentityFragment {
                         return;
                     }
                     String text = "";
-                    if (incomingClient.isActive() && Boolean.FALSE.equals(booleanResponse.body())) {
+                    if (incomingClient.isActive() && booleanResponse.body() != null && Boolean.FALSE.equals(booleanResponse.body().getData())) {
                         text = "\nЗапись будет удалена безвозвратно";
                     }
                     builder.setMessage("Вы уверены?" + text);
                     builder.setPositiveButton("Да", (dialog, id) -> {
                         ClientsApi clientsApi = NetworkService.getInstance().getClientsApi();
-                        new NetworkExecutorHelper<>(requireActivity(),
-                                incomingClient.isActive() ? clientsApi.deleteClient(client.getId()) : clientsApi.restoreClient(client.getId()))
-                                .invoke(response -> {
-                                    if (response.isSuccessful()) {
-                                        Navigation.getNavigation().back();
-                                    }
-                                });
+                        if (incomingClient.isActive()) {
+                            new NetworkExecutorHelper<>(requireActivity(), clientsApi.deleteClient(client.getId()))
+                                    .invoke(response -> Navigation.getNavigation().back());
+                        } else {
+                            setClientActive(true);
+                        }
 
                     });
                     builder.setNegativeButton("Нет", (dialog, id) -> dialog.cancel());
                     builder.create().show();
                 });
+    }
+
+    private void setClientActive(boolean active) {
+        Client updated = incomingClient.clone();
+        updated.setActive(active);
+        new NetworkExecutorHelper<>(requireActivity(), NetworkService.getInstance().getClientsApi().saveClient(updated))
+                .invoke(response -> Navigation.getNavigation().back());
     }
 
     private void save() {
@@ -207,8 +217,8 @@ public class ClientCardFragment extends Fragment implements IdentityFragment {
     }
 
     private void fillClient() {
-        client.setId(incomingClient == null ? null : incomingClient.getId());
-        client.setActive(true);
+        client.setId(incomingClient.getId());
+        client.setActive(incomingClient.getId() == null || incomingClient.isActive());
         client.setName(binding.clientCardName.getText().toString());
         client.setComment(binding.clientCardComment.getText().toString());
         client.setLinkChannels(getLinkChannels());
